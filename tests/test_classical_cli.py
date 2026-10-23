@@ -26,12 +26,35 @@ class ClassicalCliTests(unittest.TestCase):
     def test_help_and_foundation_unchanged(self):
         self.run_cli('--help')
         for command in ('prepare-protocol', 'run', 'summarize', 'decompose',
-                        'analyze-errors'):
+                        'analyze-errors', 'global-oracle'):
             self.run_cli(command, '--help')
         from reading_priority import classical_cli
         choices = classical_cli._parser()._subparsers._group_actions[0].choices
         self.assertEqual(set(choices), {'prepare-protocol', 'run', 'summarize',
-                                        'decompose', 'analyze-errors'})
+                                        'decompose', 'analyze-errors',
+                                        'global-oracle'})
+
+    def test_global_oracle_reports_every_development_split(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'oracle.json'
+            self.run_cli('global-oracle', '--config',
+                         ROOT / 'experiments/classical.json', '--out', out)
+            document = json.loads(out.read_text())
+            self.assertTrue(document['diagnostic_only'])
+            self.assertFalse(document['deployable'])
+            self.assertEqual(len(document['per_split']), 10)
+            self.assertEqual(set(document['aggregates']),
+                             {'development-matched', 'development-general'})
+            for split in document['per_split']:
+                self.assertEqual(split['n'], 298)
+                self.assertEqual(len(split['curve']), 299)
+                best = max(row['score'] for row in split['curve'])
+                self.assertEqual(split['score'], best)
+                self.assertEqual(split['n_selected'],
+                                 len(split['selected_ids']))
+                self.assertEqual(split['curve'][0]['score'], 0.0)
+            for role in document['aggregates'].values():
+                self.assertEqual(len(role['mean_curve']), 299)
         foundation = subprocess.run([sys.executable, 'scripts/foundation.py', '--help'],
                                     cwd=ROOT, text=True, capture_output=True)
         self.assertEqual(foundation.returncode, 0, foundation.stderr)

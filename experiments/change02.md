@@ -250,6 +250,32 @@ oracle-selection condition changes the mask, selects fewer papers (about 59% vs
 conditional and interacting; they are not summed into a global improvement
 claim and are not attainable predictions.
 
+## Global true-gain oracle
+
+`global-oracle` sorts every paper in an outer split by decreasing true gain
+(ties by ascending string ID), evaluates every prefix `k=0..298` with the
+canonical evaluator and keeps the highest score. For a fixed `k`, that prefix
+maximizes both Q and R, so the sweep is the absolute nondeployable upper bound
+over all subsets and orderings, not merely a subsequence of a fixed model order.
+It reads development labels only and produces no prediction.
+
+```bash
+uv run --frozen python scripts/classical.py global-oracle \
+  --config experiments/classical.json \
+  --out artifacts/change02/global-oracle.json
+```
+
+| Geometry | Q mean | R mean | Score mean ± SD | Score range | Selected mean |
+|---|---:|---:|---:|---:|---:|
+| matched | 0.595976 | 1.000000 | 0.746799 ± 0.008784 | 0.737311–0.757761 | 181.8 (61.0%) |
+| general | 0.639977 | 1.000000 | 0.780396 ± 0.010629 | 0.769043–0.797964 | 193.2 (64.8%) |
+
+The winning prefix always recovered every worthwhile paper (R=1), so the oracle
+excludes only rating-1 papers; its remaining freedom is ordering those positives
+by gain. It exceeds the conditional fixed-order oracle-selection bound
+(0.726545 matched, 0.761531 general), as it must. Per-split curves and mean
+curves by `k` are in `artifacts/change02/global-oracle.json`.
+
 ## Development error analysis
 
 For the recommended family's frozen outer decisions:
@@ -322,9 +348,10 @@ Hypotheses for later, separate work (not tested or used here):
   A cache-backed replay performed zero model/feature fits and reproduced all
   stable memberships, choices, priorities and metrics exactly (not merely within
   `1e-12`); only runtime, provenance and fit-count execution fields differed.
-- The complete unittest suite passes: 87 tests in the repository and 87 in the
-  clean snapshot; totals, commands and the clean-checkout evidence are recorded
-  in `artifacts/change02/acceptance.json`.
+- The complete unittest suite passes: 91 tests in the current repository (the
+  87 Change 02 tests plus the global-oracle tests) and 87 in the original clean
+  snapshot; totals, commands and the clean-checkout evidence are recorded in
+  `artifacts/change02/acceptance.json`.
 - Original datasets, the foundation manifest/configuration/evaluator and the
   reserved-final memberships were not modified. No submission or test-priority
   artifact exists.

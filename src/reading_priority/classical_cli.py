@@ -21,7 +21,7 @@ from .classical import (ClassicalError, DEVELOPMENT_ROLES, FinalLabelAccessError
                         source_implementation_fingerprint, validate_inner_manifest,
                         validate_manifest_partitions)
 from .data import INPUTS, ROOT, sha256
-from .diagnostics import analyze_errors, decompose
+from .diagnostics import analyze_errors, decompose, global_oracle_report
 from .features import FeatureError
 from .models import ModelError
 from .reporting import build_comparison, build_recommendation, render_markdown
@@ -185,6 +185,10 @@ def _parser():
     p.add_argument('--results', type=Path, required=True)
     p.add_argument('--recommendation', type=Path, required=True)
     p.add_argument('--out', type=Path, required=True)
+    p = sub.add_parser('global-oracle',
+                       help='exact true-gain global oracle sweep on each development split')
+    p.add_argument('--config', type=Path, default=DEFAULT_CONFIG)
+    p.add_argument('--out', type=Path, required=True)
     return parser
 
 
@@ -254,6 +258,15 @@ def main(argv=None):
             document['runtime'] = {'generated_utc': timestamp,
                                    'elapsed_seconds': time.perf_counter() - started}
             write_json(args.out, document, [args.results, args.recommendation, args.config])
+            print(f'{args.command}: wrote {args.out}')
+            return 0
+        if args.command == 'global-oracle':
+            _check_destination(args.out, [args.config])
+            context = _context(args.config)
+            document = global_oracle_report(context)
+            document['runtime'] = {'generated_utc': timestamp,
+                                   'elapsed_seconds': time.perf_counter() - started}
+            write_json(args.out, document, [args.config])
             print(f'{args.command}: wrote {args.out}')
             return 0
         raise ClassicalError(f'unknown command {args.command!r}')

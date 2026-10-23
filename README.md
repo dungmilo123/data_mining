@@ -128,7 +128,7 @@ Current layout (semantic challengers and submission generation remain planned):
 ├── tests/                     # data, metric/reference, splits, baselines, features, models, selection, classical, diagnostics, reporting, CLI
 ├── experiments/               # foundation.json, classical.json, measured change01.md/change02.md
 ├── artifacts/change01/        # data report, split manifest, baseline JSON
-├── artifacts/change02/        # inner splits, cached predictions, comparison, recommendation, decomposition, errors
+├── artifacts/change02/        # inner splits, cached predictions, comparison, recommendation, decomposition, global oracle, errors
 ├── pyproject.toml
 ├── uv.lock
 ├── AGENTS.md
@@ -266,6 +266,7 @@ uv run --frozen python scripts/classical.py run --config experiments/classical.j
 uv run --frozen python scripts/classical.py summarize --config experiments/classical.json --results artifacts/change02/results.json --out artifacts/change02/comparison.md --recommendation-out artifacts/change02/recommendation.json
 uv run --frozen python scripts/classical.py decompose --config experiments/classical.json --results artifacts/change02/results.json --recommendation artifacts/change02/recommendation.json --out artifacts/change02/decomposition.json
 uv run --frozen python scripts/classical.py analyze-errors --config experiments/classical.json --results artifacts/change02/results.json --recommendation artifacts/change02/recommendation.json --out artifacts/change02/errors.json
+uv run --frozen python scripts/classical.py global-oracle --config experiments/classical.json --out artifacts/change02/global-oracle.json
 ```
 
 Development-selected recommendation: **`multiclass-logistic/char`**, matched
@@ -284,7 +285,12 @@ oracle-order same-mask `0.614000`, oracle-selection fixed-order `0.726545`.
 Selection effect is `+0.036644`; model ordering over random is `+0.053929`;
 oracle-ordering headroom is `+0.027869`; oracle-selection headroom is
 `+0.140413`. Oracle conditions are nondeployable, conditional upper bounds and
-are not additive. Title-length controls show the largest matched declines for
+are not additive. An unconditional global true-gain oracle that sorts all 298
+split papers by gain and sweeps every prefix `k=0..n` scores `0.746799 ±
+0.008784` matched and `0.780396 ± 0.010629` general (Q `0.595976`/`0.639977`,
+R `1.0`, selected 61.0%/64.8%); this is the absolute upper bound, not attainable
+performance (`artifacts/change02/global-oracle.json`). Title-length controls
+show the largest matched declines for
 metadata-only models (about −0.007 to −0.010) and small/mixed effects for
 character+metadata.
 
@@ -297,7 +303,7 @@ Run the automated suite:
 uv run --frozen python -m unittest discover -s tests -t . -v
 ```
 
-All 87 tests pass. The full command sequence was also reproduced from a separate
+All 91 tests pass. The full command sequence was also reproduced from a separate
 clean temporary checkout with a fresh environment restored by `uv sync --frozen`.
 Data reports and split manifests matched byte for byte; complete baseline result
 fields matched exactly. Change 02's inner memberships, predictions, choices,

@@ -9,6 +9,7 @@ never its own metric formula.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Mapping
 import math
 import random
 import statistics
@@ -75,6 +76,101 @@ def _summary(rows):
                      'min': min(row[metric] for row in rows),
                      'max': max(row[metric] for row in rows)}
             for metric in METRICS}
+
+
+def global_oracle(labels):
+    """Exact canonical-score maximizer over every inclusion count.
+
+    Papers are ordered by true decreasing gain, ties by ascending string ID,
+    matching the evaluator's ranking rule. For any selected count k the top-k
+    prefix simultaneously maximizes Q (best gains at the smallest discounted
+    ranks) and R (it contains the most worthwhile papers possible), so sweeping
+    k=0..n yields the global upper bound over all subsets and orderings. The
+    curve and the winning evaluation are produced by the canonical evaluator;
+    this is a nondeployable diagnostic, never a prediction.
+    """
+    if not isinstance(labels, Mapping):
+        raise ClassicalError('global oracle labels must be a mapping')
+    ids = list(labels)
+    truth = list(labels.items())
+    # Canonical validation of identity, label and empty-prediction contracts.
+    evaluate(truth, [(identity, 0.0) for identity in ids])
+    order = sorted(ids, key=lambda identity: (-(labels[identity] - 1), identity))
+    total_positives = sum(labels[identity] > 1 for identity in ids)
+    curve = []
+    best = None
+    for k in range(len(order) + 1):
+        priority = encode_priorities(ids, order[:k])
+        metrics = evaluate(truth, list(priority.items()))
+        row = {'k': k, 'n_selected': metrics.n_selected,
+               'selection_fraction': metrics.selection_fraction,
+               'n_worthwhile_recovered': metrics.n_worthwhile_recovered,
+               'q': metrics.q, 'r': metrics.r, 'score': metrics.score}
+        curve.append(row)
+        if best is None or row['score'] > best['score']:
+            best = row
+    return {
+        'selected_ids': order[:best['n_selected']],
+        'score': best['score'], 'q': best['q'], 'r': best['r'],
+        'n_selected': best['n_selected'],
+        'selection_fraction': best['selection_fraction'],
+        'n_worthwhile_recovered': best['n_worthwhile_recovered'],
+        'curve': curve,
+        'resource': {'n_items': len(ids), 'n_positive': total_positives,
+                     'evaluations': len(curve)},
+    }
+
+
+def global_oracle_report(context):
+    """Evaluate the global true-gain oracle on every development partition."""
+    per_split = []
+    for outer_id in context.config['outer_order']:
+        partition = _partition(context, outer_id)
+        ids = tuple(partition['validation_ids'])
+        result = global_oracle(context.guard.labels_for(ids))
+        per_split.append({
+            'outer_id': outer_id, 'role': partition['role'], 'n': len(ids),
+            'selected_ids': result['selected_ids'],
+            'score': result['score'], 'q': result['q'], 'r': result['r'],
+            'n_selected': result['n_selected'],
+            'selection_fraction': result['selection_fraction'],
+            'n_worthwhile_recovered': result['n_worthwhile_recovered'],
+            'curve': result['curve'],
+        })
+    aggregates = {}
+    for role in DEVELOPMENT_ROLES:
+        rows = [row for row in per_split if row['role'] == role]
+        if not rows:
+            continue
+        aggregates[role] = {'n_splits': len(rows), 'metrics': _summary(rows),
+                            'mean_curve': [
+                                {'k': k,
+                                 'q': _mean([row['curve'][k]['q'] for row in rows]),
+                                 'r': _mean([row['curve'][k]['r'] for row in rows]),
+                                 'score': _mean([row['curve'][k]['score'] for row in rows])}
+                                for k in range(len(rows[0]['curve']))]}
+    return {
+        'schema_version': 1,
+        'kind': 'global true-gain oracle',
+        'diagnostic_only': True,
+        'deployable': False,
+        'definition': 'Sort all split papers by decreasing true gain (ties by ascending '
+                      'string ID), evaluate every prefix k=0..n with the canonical '
+                      'evaluator, and keep the highest score.',
+        'interpretation': 'Absolute nondeployable upper bound for each 298-paper split; '
+                          'uses hidden labels at prediction time and is not a model, '
+                          'submission or attainable performance estimate.',
+        'per_split': per_split,
+        'aggregates': aggregates,
+        'notes': {
+            'selection': 'For a fixed k, the top-k true-gain prefix maximizes both Q and '
+                         'R, so the sweep bounds all subsets and orderings.',
+            'ties': 'The first strictly higher score wins, so equal-score prefixes keep '
+                    'the smallest k.',
+        },
+        'final_performance': 'unmeasured',
+        'private_performance': 'unknown',
+    }
 
 
 def oracle_selection(ordered_ids, labels, all_ids=None):

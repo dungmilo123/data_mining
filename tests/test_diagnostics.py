@@ -4,7 +4,7 @@ import random
 import unittest
 
 from reading_priority.classical import load_config, load_context
-from reading_priority.diagnostics import (analyze_errors, decompose,
+from reading_priority.diagnostics import (analyze_errors, decompose, global_oracle,
                                           oracle_selection, validate_recommendation)
 from reading_priority.metric import evaluate
 from reading_priority.selection import apply_policy, encode_priorities
@@ -67,6 +67,58 @@ class OracleTests(unittest.TestCase):
         self.assertGreaterEqual(oracle_metrics.score, model_metrics.score)
         selected = oracle_selection(order, labels, all_ids=ids)
         self.assertGreaterEqual(selected['score'], model_metrics.score - 1e-12)
+
+
+class GlobalOracleTests(unittest.TestCase):
+    def brute_force_all_orders(self, labels):
+        ids = list(labels)
+        truth = [(identity, labels[identity]) for identity in ids]
+        best = 0.0
+        for k in range(len(ids) + 1):
+            for selected in itertools.permutations(ids, k):
+                priority = encode_priorities(ids, selected)
+                best = max(best, evaluate(truth, list(priority.items())).score)
+        return best
+
+    def test_global_oracle_matches_exhaustive_all_orders(self):
+        for n in range(0, 6):
+            for trial in range(12):
+                rng = random.Random(n * 100 + trial)
+                ids = [str(index) for index in range(n)]
+                labels = {identity: rng.randint(1, 5) for identity in ids}
+                result = global_oracle(labels)
+                self.assertAlmostEqual(result['score'],
+                                       self.brute_force_all_orders(labels),
+                                       places=12)
+                self.assertEqual(result['curve'][0]['score'], 0.0)
+                self.assertEqual(result['score'],
+                                 max(row['score'] for row in result['curve']))
+                self.assertEqual(result['selected_ids'],
+                                 sorted(labels, key=lambda identity:
+                                        (-(labels[identity] - 1), identity))
+                                 [:result['n_selected']])
+
+    def test_tie_keeps_smallest_k_and_empty_oracle(self):
+        self.assertEqual(global_oracle({})['n_selected'], 0)
+        labels = {'a': 1, 'b': 1, 'c': 1}
+        result = global_oracle(labels)
+        self.assertEqual(result['score'], 0.0)
+        self.assertEqual(result['n_selected'], 0)
+        self.assertEqual(result['selected_ids'], [])
+
+    def test_prefix_dominates_each_fixed_size(self):
+        ids = [str(index) for index in range(20)]
+        rng = random.Random(5)
+        labels = {identity: rng.randint(1, 5) for identity in ids}
+        result = global_oracle(labels)
+        for row in result['curve']:
+            selected = sorted(labels, key=lambda identity:
+                              (-(labels[identity] - 1), identity))[:row['k']]
+            priority = encode_priorities(ids, selected)
+            metrics = evaluate([(identity, labels[identity]) for identity in ids],
+                               list(priority.items()))
+            self.assertAlmostEqual(row['score'], metrics.score, places=12)
+            self.assertEqual(row['n_selected'], row['k'])
 
 
 class DecomposeTests(unittest.TestCase):
