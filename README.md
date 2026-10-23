@@ -2,7 +2,7 @@
 
 HCMUT **Data Mining (CO3029)** course assignment. Given **2,494 papers rated 1–5 by one researcher**, predict reading priorities for **596 unrated papers**. A higher score means the researcher should read that paper sooner; this is about **personal reading interest**, not an objective measure of scientific quality.
 
-> **Project status: Change 01 foundation implemented.** Strict data validation, the exact evaluator, grouped partitions, and non-ML diagnostics are verified below. Predictive modeling and submission generation remain planned. Historical experiments are background, not this repository's validated results.
+> **Project status: Change 02 classical baselines implemented.** Strict data validation, the exact evaluator, grouped partitions, non-ML diagnostics, and the classical nested comparison are verified below. Semantic challengers and submission generation remain planned. Historical experiments are background, not this repository's validated results.
 
 ## Competition objective
 
@@ -88,6 +88,8 @@ The course requires a substantive technique from **classification, regression, c
 
 ### Phase B — Classical baselines
 
+Implemented in Change 02 (see the verified section below).
+
 - Venue-only prior, word/character TF-IDF, and metadata (`venue`, `year`, title length).
 - Logistic Regression for `P(Label>1)`; Ridge Regression for expected gain `(Label-1)/4`.
 - Compare recommend-all, model-ranked all, and select-then-rank policies, with top-k and threshold tuning on out-of-fold predictions.
@@ -109,7 +111,7 @@ Previous work outside this fresh repository reported roughly **0.595** on test-l
 
 ## Repository layout and reproducibility
 
-Current layout (predictive features, models and selection policies remain planned):
+Current layout (semantic challengers and submission generation remain planned):
 
 ```text
 .
@@ -120,11 +122,13 @@ Current layout (predictive features, models and selection policies remain planne
 │   └── Submission.csv          # original all-zero template
 ├── scripts/
 │   ├── prepare_data.py
-│   └── foundation.py
-├── src/reading_priority/      # data, metric, grouped splits, non-ML baselines, CLI
-├── tests/                     # unittest data, metric/reference, splits, baselines, CLI
-├── experiments/               # fixed configuration and measured change01.md
+│   ├── foundation.py
+│   └── classical.py
+├── src/reading_priority/      # data, metric, splits, features, models, selection, nested runner, diagnostics
+├── tests/                     # data, metric/reference, splits, baselines, features, models, selection, classical, diagnostics, reporting, CLI
+├── experiments/               # foundation.json, classical.json, measured change01.md/change02.md
 ├── artifacts/change01/        # data report, split manifest, baseline JSON
+├── artifacts/change02/        # inner splits, cached predictions, comparison, recommendation, decomposition, errors
 ├── pyproject.toml
 ├── uv.lock
 ├── AGENTS.md
@@ -138,7 +142,7 @@ uv sync --frozen
 uv run --frozen python scripts/prepare_data.py --check
 ```
 
-Implemented diagnostic commands appear below. Training and submission commands remain planned and must be added **after implementation and verification**. Record dependency versions, pretrained model identifiers and exact revisions, random seeds, hardware, runtime, any external sources, and input/artifact hashes. Keep the exact final CSV and Git commit hash.
+Implemented commands appear below. Semantic challengers, final-model selection and submission generation remain planned and must be added **after implementation and verification**. Record dependency versions, pretrained model identifiers and exact revisions, random seeds, hardware, runtime, any external sources, and input/artifact hashes. Keep the exact final CSV and Git commit hash.
 
 ## Submission format
 
@@ -171,8 +175,13 @@ Public external data, pretrained models, and third-party code may be used with c
 | Run | Validation Q | Validation R | Validation score | Kaggle Public | Private |
 |---|---:|---:|---:|---:|---:|
 | Non-ML development diagnostics | See table below | 1.0 | See table below | Not used | Unknown |
+| Classical nested development (matched, primary) | 0.455506 | 0.823170 | 0.586131 ± 0.012441 | Not used | Unknown |
+| Classical nested development (general, diagnostic) | 0.518683 | 0.844115 | 0.640852 ± 0.029323 | Not used | Unknown |
 
-Populate this table only with verified experiments from this repository. Historical numbers belong in the context above, not as fresh results.
+The classical rows are the development-selected `multiclass-logistic/char` family;
+they are optimistic development comparisons over overlapping 298-paper holdouts,
+not independent or final estimates. Final-holdout performance is unmeasured and
+Private performance is unknown.
 
 ## Implemented Change 01 foundation
 
@@ -228,14 +237,70 @@ precision results, paired comparisons, overlap counts and representative errors
 are saved in `artifacts/change01/baselines.json`. No predictive model or
 competitive submission was created in Change 01.
 
+## Implemented Change 02 classical comparison
+
+Three supervised model families are crossed with five fold-fitted sparse
+representations: binary Logistic Regression for `P(Label>1)`, Ridge for raw
+normalized gain `(Label-1)/4`, and multiclass Logistic Regression for rating
+probabilities and both utilities. Features are word TF-IDF, character `char_wb`
+TF-IDF (n-grams 2–5), word+character, metadata (venue, year, title length), and
+character+metadata. All vocabularies, encoders, scalers and models are fitted
+inside each inner or outer training complement; reserved-final labels are never
+read analytically. ICLP training rows are retained.
+
+Each of the ten existing 298-paper development partitions is an outer reporting
+set. Three shared inner partitions (1,600 training / 298 validation) per outer
+perform inner-only hyperparameter and policy selection with the canonical
+harmonic score. Policies are recommend-all, top-k gain/probability/blend, and an
+inclusive probability threshold. Only the recommended family's development
+evidence is promoted here; full 15-family, paired, policy-row, length-ablation
+and error evidence is in `experiments/change02.md`,
+`artifacts/change02/comparison.md`, `artifacts/change02/decomposition.json` and
+`artifacts/change02/errors.json`.
+
+Verified commands:
+
+```bash
+uv run --frozen python scripts/classical.py prepare-protocol --config experiments/classical.json --out artifacts/change02/inner-splits.json
+uv run --frozen python scripts/classical.py run --config experiments/classical.json --inner-splits artifacts/change02/inner-splits.json --out artifacts/change02/results.json
+uv run --frozen python scripts/classical.py summarize --config experiments/classical.json --results artifacts/change02/results.json --out artifacts/change02/comparison.md --recommendation-out artifacts/change02/recommendation.json
+uv run --frozen python scripts/classical.py decompose --config experiments/classical.json --results artifacts/change02/results.json --recommendation artifacts/change02/recommendation.json --out artifacts/change02/decomposition.json
+uv run --frozen python scripts/classical.py analyze-errors --config experiments/classical.json --results artifacts/change02/results.json --recommendation artifacts/change02/recommendation.json --out artifacts/change02/errors.json
+```
+
+Development-selected recommendation: **`multiclass-logistic/char`**, matched
+Q/R/score `0.455506 / 0.823170 / 0.586131 ± 0.012441`, general diagnostic
+`0.640852 ± 0.029323`. The paired matched score gain against the same-fit
+all-selected policy is `+0.036644` (sample SD `0.008703`) and against the
+Change 01 venue-mean diagnostic `+0.077870` (sample SD `0.007235`). These are
+descriptive paired differences across overlapping holdouts, not independent
+significance claims. The family was selected using the same development
+comparison, so the score is optimistic; the inner-only `nested-winner` procedure
+instead scores `0.575704 ± 0.019205` matched/`0.640981 ± 0.029285` general.
+
+Conditional decomposition of the recommended family (matched): all-selected
+`0.549488`, model-selected `0.586131`, random-order same-mask `0.532202`,
+oracle-order same-mask `0.614000`, oracle-selection fixed-order `0.726545`.
+Selection effect is `+0.036644`; model ordering over random is `+0.053929`;
+oracle-ordering headroom is `+0.027869`; oracle-selection headroom is
+`+0.140413`. Oracle conditions are nondeployable, conditional upper bounds and
+are not additive. Title-length controls show the largest matched declines for
+metadata-only models (about −0.007 to −0.010) and small/mixed effects for
+character+metadata.
+
+Final-holdout performance remains unmeasured, Private performance is unknown,
+and no test prediction, submission, final refit or Kaggle action exists.
+
 Run the automated suite:
 
 ```bash
 uv run --frozen python -m unittest discover -s tests -t . -v
 ```
 
-All 35 tests pass. The full command sequence was also reproduced from a separate
+All 87 tests pass. The full command sequence was also reproduced from a separate
 clean temporary checkout with a fresh environment restored by `uv sync --frozen`.
 Data reports and split manifests matched byte for byte; complete baseline result
-fields matched exactly. Acceptance logs are in
-`artifacts/change01/clean-reproduction.json`.
+fields matched exactly. Change 02's inner memberships, predictions, choices,
+priorities and metrics also reproduced from the clean snapshot. Acceptance logs
+are in `artifacts/change01/clean-reproduction.json` and
+`artifacts/change02/acceptance.json`.
