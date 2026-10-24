@@ -386,3 +386,74 @@ Both main and clean verification report complete acceptance. Extraction produces
 stage seconds, and unchanged replay takes ~94 seconds with zero fits/encodes.
 Final holdout remains unmeasured, Private unknown; no test-priority/Kaggle output
 or automatic next change exists.
+
+## Implemented Change 04 historical ensemble replication
+
+Change 04 independently reimplements the selected historical MPNet/BGE ensemble
+heads under the current leakage-safe protocol. The additive package is
+`src/reading_priority/historical_ensemble/` with `scripts/ensemble.py` and
+`scripts/ensemble_acceptance.py`; the closed protocol is
+`experiments/ensemble.json`. No original data, accepted Change 01–03 artifact,
+historical source byte, or main dependency lock was changed.
+
+The frozen matrix is six configurations × ten outer partitions = 60 primary
+cells, plus the two original accepted reference streams × ten = 20 reference
+rows. Eight unique supervised fits run per outer (80 total): SVR and MPNet
+inclusion KRR are shared, while lexical Ridge and BGE mixed KRR each have three
+feature variants. The selected heads use original `Label` and `1[Label>1]`
+targets, the source .25/.75 final blend, unbounded `.8*(rating-1)/4+.2*inclusion`
+selection, half-up 65% count, raw-rating order, lexical ID ties and
+`linspace(10,1,m)` priorities. No historical search, inner tuning, clipping,
+probability calibration or component filter is replayed.
+
+Measured matched results (`artifacts/change04/final/comparison.json`) are:
+classical fixed-policy control `0.585145`, BGE-only `0.599813`, MPNet-only
+`0.591144`, full ensemble `0.600569`, no-author `0.600432` and no-lexical
+`0.601911` mean score. The accepted original references remain distinct at
+classical `0.586131` and KRR/BGE `0.595542` matched. The full ensemble has the
+highest matched mean, but its paired advantage over classical (`+0.014438`) and
+KRR/BGE (`+0.005027`) is within observed partition variation. The advisory
+recommendation is therefore to **retain accepted classical and keep the full
+ensemble as a development challenger**; this is reused-development evidence,
+not a final or independent estimate.
+
+Equivalence evidence covers synthetic features/kernels/heads/selection (max
+observed error `1.11e-16`), a bounded real-development subset with verified
+vectors and guarded labels (`2.22e-16`), and an isolated source-era environment
+(Python 3.12.3, NumPy 2.2.6, SciPy 1.15.3, scikit-learn 1.6.1, pandas 2.2.3;
+max `2.78e-17`). Decisions, masks and priorities are exact. Fresh fit,
+interruption/resume (10 preserved, 70 remaining fits), zero-fit replay, report
+replay and a clean locked-environment reproduction all match exactly. The clean
+snapshot also re-extracted the pinned encoders: 4,392 records in 18 shards,
+149.668 s wall, with byte-identical vectors and identical content identity. The
+main fresh run used 16.086 s wall, 15.045 s CPU, 505,904 KiB peak RSS and
+17,370,128 bytes of supervised cache.
+
+**239 tests pass.** `artifacts/change04/final/acceptance.json` reports complete
+acceptance with 44 checks; the 6,724-file preservation inventory is unchanged.
+Final-holdout performance is **unmeasured**, Private is **unknown**, and no test
+priority, submission, Kaggle action or Change 05 was created. See
+`experiments/change04.md` for the full mapping, audit, ablations, paired
+variability, LICS/high-value errors and exact command sequence.
+
+Verified core commands (substitute a new `<run>` namespace for fresh work):
+
+```bash
+uv sync --frozen
+uv run --frozen python scripts/ensemble.py prepare --config experiments/ensemble.json --out artifacts/change04/<run>/references.json
+uv run --frozen python scripts/ensemble.py verify-equivalence --config experiments/ensemble.json --out artifacts/change04/<run>/equivalence.json
+uv run --frozen python scripts/ensemble.py run --config experiments/ensemble.json --references artifacts/change04/<run>/references.json --embeddings artifacts/change03/cache-v2/embeddings/index.json --cache artifacts/change04/<run>/predictions --out artifacts/change04/<run>/results.json --fresh
+uv run --frozen python scripts/ensemble.py summarize --config experiments/ensemble.json --results artifacts/change04/<run>/results.json --out artifacts/change04/<run>/comparison.md --json-out artifacts/change04/<run>/comparison.json --recommendation-out artifacts/change04/<run>/recommendation.json
+uv run --frozen python scripts/ensemble.py analyze-errors --config experiments/ensemble.json --results artifacts/change04/<run>/results.json --out artifacts/change04/<run>/errors.json
+uv run --frozen python scripts/ensemble.py audit --config experiments/ensemble.json --equivalence artifacts/change04/<run>/equivalence.json --results artifacts/change04/<run>/results.json --out artifacts/change04/<run>/replication-audit.json --markdown-out artifacts/change04/<run>/replication-audit.md
+uv run --frozen python -m unittest discover -s tests -t . -v
+uv run --frozen python scripts/prepare_data.py --check
+uv run --frozen python scripts/foundation.py verify-evaluator --seed 20261023 --cases 1000
+uv run --frozen python scripts/ensemble.py verify --config experiments/ensemble.json --results artifacts/change04/<run>/results.json --out artifacts/change04/<run>/acceptance.json
+```
+
+`run` is cache-only and never encodes; `--fresh` requires a new destination and
+resume reuses only verified compatible units. `scripts/ensemble_acceptance.py`
+records the executed acceptance actions, offline socket guards, fit/encode
+replay guards, interruption proof, clean snapshot, isolated cross-version
+receipt and proof hashes. Reports regenerate from frozen outputs without fitting.

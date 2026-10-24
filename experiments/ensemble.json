@@ -1,0 +1,512 @@
+{
+  "ablation_semantics": {
+    "no-authors": "Remove the named author TF-IDF block and .10 author Gram term from both encoder components; retain venue/year and the author-missingness indicator; never redistribute kernel weights.",
+    "no-lexical": "Remove title and author TF-IDF blocks from lexical and kernel features; retain metadata-only Ridge at alpha=1 and the RBF semantic kernel; never redistribute kernel weights.",
+    "not-claimed": "The historical source has no controlled ablations; these are predeclared current controls, not historical behavior."
+  },
+  "claim_limits": {
+    "final_performance": "unmeasured",
+    "private_performance": "unknown",
+    "protected_final_or_test_predictions": false,
+    "public_feedback_used": false
+  },
+  "combinations": {
+    "arithmetic_order": [
+      "mpnet",
+      "bge"
+    ],
+    "component_level_filtering": false,
+    "final_weights": {
+      "bge": 0.75,
+      "mpnet": 0.25
+    },
+    "mpnet_inclusion_subblend": {
+      "krr": 0.5,
+      "lexical": 0.5
+    },
+    "mpnet_rating_subblend": {
+      "lexical": 0.5,
+      "svr": 0.5
+    }
+  },
+  "configurations": [
+    {
+      "comparison": "system-level anchored benchmark",
+      "final_weights": null,
+      "id": "classical-historical-policy",
+      "kind": "saved-classical-utilities",
+      "policy": "historical-fixed",
+      "predictors": "saved frozen multiclass-logistic/char expected_gain and P(Label>1)",
+      "variant": null
+    },
+    {
+      "comparison": "component-weight contrast",
+      "final_weights": {
+        "bge": 1.0,
+        "mpnet": 0.0
+      },
+      "id": "bge-only",
+      "kind": "ensemble-component",
+      "policy": "historical-fixed",
+      "predictors": "full BGE mixed KRR component",
+      "variant": "full"
+    },
+    {
+      "comparison": "component-weight contrast",
+      "final_weights": {
+        "bge": 0.0,
+        "mpnet": 1.0
+      },
+      "id": "mpnet-only",
+      "kind": "ensemble-component",
+      "policy": "historical-fixed",
+      "predictors": "full MPNet SVR/KRR plus shared lexical component",
+      "variant": "full"
+    },
+    {
+      "comparison": "reference fixed system",
+      "final_weights": {
+        "bge": 0.75,
+        "mpnet": 0.25
+      },
+      "id": "ensemble-full",
+      "kind": "ensemble",
+      "policy": "historical-fixed",
+      "predictors": "full MPNet and BGE components",
+      "variant": "full"
+    },
+    {
+      "comparison": "feature ablation",
+      "final_weights": {
+        "bge": 0.75,
+        "mpnet": 0.25
+      },
+      "id": "ensemble-no-authors",
+      "kind": "ensemble",
+      "policy": "historical-fixed",
+      "predictors": "author TF-IDF and author Gram removed from both components",
+      "variant": "no-authors"
+    },
+    {
+      "comparison": "feature ablation",
+      "final_weights": {
+        "bge": 0.75,
+        "mpnet": 0.25
+      },
+      "id": "ensemble-no-lexical",
+      "kind": "ensemble",
+      "policy": "historical-fixed",
+      "predictors": "title/author TF-IDF removed; metadata-only Ridge and RBF-only BGE",
+      "variant": "no-lexical"
+    }
+  ],
+  "coverage": {
+    "development_rows": 2196,
+    "feature_fits_per_variant_per_outer": 2,
+    "general": 5,
+    "inner_boundaries_validated_read_only": 30,
+    "matched": 5,
+    "outer": 10,
+    "outer_training_rows": 1898,
+    "primary_cells": 60,
+    "primary_configurations": 6,
+    "protected_final_rows": 298,
+    "reference_rows": 20,
+    "reference_streams": 2,
+    "unique_fits_per_outer": 8,
+    "unique_fits_total": 80,
+    "validation_rows": 298
+  },
+  "diagnostics": {
+    "false_exclusions_labels": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "fit_free_reports": true,
+    "high_value_labels": [
+      4,
+      5
+    ],
+    "lics_examples": true,
+    "random_same_mask_orders": 10,
+    "rating1_inclusions": true,
+    "same_fit_all_selected": true,
+    "venue_strata": true
+  },
+  "encoders": {
+    "bge": {
+      "dimension": 768,
+      "license": "MIT",
+      "max_tokens": 512,
+      "model": "BAAI/bge-base-en-v1.5",
+      "pooling": "cls",
+      "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+    },
+    "mpnet": {
+      "dimension": 768,
+      "license": "Apache-2.0",
+      "max_tokens": 384,
+      "model": "sentence-transformers/all-mpnet-base-v2",
+      "pooling": "mean",
+      "revision": "e8c3b32edf5434bc2275fc9bab85f82640a19130"
+    }
+  },
+  "expected_reference_means": {
+    "accepted-classical": {
+      "development-general": {
+        "score": 0.640852239717853
+      },
+      "development-matched": {
+        "general_score": 0.640852239717853,
+        "score": 0.586131302208175
+      }
+    },
+    "accepted-krr-bge": {
+      "development-general": {
+        "score": 0.6551186111966798
+      },
+      "development-matched": {
+        "general_score": 0.6551186111966798,
+        "score": 0.595542032781113
+      }
+    }
+  },
+  "features": {
+    "authors": {
+      "analyzer": "callable:author_tokens",
+      "binary": false,
+      "decode_error": "strict",
+      "dtype": "float64",
+      "encoding": "utf-8",
+      "input": "content",
+      "kind": "tfidf",
+      "lowercase": true,
+      "max_df": 1.0,
+      "max_features": null,
+      "min_df": 2,
+      "ngram_range": [
+        1,
+        1
+      ],
+      "norm": "l2",
+      "preprocessor": null,
+      "smooth_idf": true,
+      "stop_words": null,
+      "strip_accents": null,
+      "sublinear_tf": false,
+      "token_pattern": "(?u)\\b\\w\\w+\\b",
+      "tokenizer": null,
+      "use_idf": true,
+      "vocabulary": null
+    },
+    "metadata": {
+      "author_missing_indicator": true,
+      "kind": "venue-onehot-then-year-then-author-missing",
+      "standardization": null,
+      "venue_encoder": {
+        "drop": null,
+        "dtype": "float64",
+        "handle_unknown": "ignore",
+        "max_categories": null,
+        "min_frequency": null,
+        "sparse_output": false
+      },
+      "year_affine": {
+        "center": 2021,
+        "scale": 5
+      },
+      "year_imputation": "training-median"
+    },
+    "title": {
+      "analyzer": "word",
+      "binary": false,
+      "decode_error": "strict",
+      "dtype": "float64",
+      "encoding": "utf-8",
+      "input": "content",
+      "kind": "tfidf",
+      "lowercase": true,
+      "max_df": 1.0,
+      "max_features": 24000,
+      "min_df": 1,
+      "ngram_range": [
+        1,
+        2
+      ],
+      "norm": "l2",
+      "preprocessor": null,
+      "smooth_idf": true,
+      "stop_words": null,
+      "strip_accents": null,
+      "sublinear_tf": true,
+      "token_pattern": "(?u)\\b\\w\\w+\\b",
+      "tokenizer": null,
+      "use_idf": true,
+      "vocabulary": null
+    },
+    "variants": {
+      "full": {
+        "kernel_author_coefficient": 0.1,
+        "kernel_authors": true,
+        "kernel_title": true,
+        "kernel_title_coefficient": 0.15,
+        "lexical_authors": true,
+        "lexical_authors_scale": 0.4,
+        "lexical_metadata_scale": 0.3,
+        "lexical_title": true,
+        "semantic_metadata_scale": 0.1
+      },
+      "no-authors": {
+        "kernel_author_coefficient": 0.1,
+        "kernel_authors": false,
+        "kernel_title": true,
+        "kernel_title_coefficient": 0.15,
+        "lexical_authors": false,
+        "lexical_authors_scale": 0.4,
+        "lexical_metadata_scale": 0.3,
+        "lexical_title": true,
+        "semantic_metadata_scale": 0.1
+      },
+      "no-lexical": {
+        "kernel_author_coefficient": 0.1,
+        "kernel_authors": false,
+        "kernel_title": false,
+        "kernel_title_coefficient": 0.15,
+        "lexical_authors": false,
+        "lexical_authors_scale": 0.4,
+        "lexical_metadata_scale": 0.3,
+        "lexical_title": false,
+        "semantic_metadata_scale": 0.1
+      }
+    },
+    "view": {
+      "authors_missing_value": "",
+      "cleaner_html_unescape_again": [
+        "title",
+        "author_tokens"
+      ],
+      "doi_id_predictors": false,
+      "loader_html_unescape": [
+        "title",
+        "venue",
+        "authors"
+      ],
+      "title_length": null,
+      "year_affine": {
+        "center": 2021,
+        "scale": 5
+      }
+    }
+  },
+  "heads": {
+    "bge_mixed_krr": {
+      "alpha": 1.0,
+      "gamma": 2.0,
+      "settings": {
+        "coef0": 1.0,
+        "degree": 3,
+        "kernel": "precomputed"
+      },
+      "targets": [
+        "rating",
+        "inclusion"
+      ]
+    },
+    "lexical_ridge": {
+      "alpha": 1.0,
+      "settings": {
+        "copy_X": true,
+        "fit_intercept": true,
+        "max_iter": null,
+        "positive": false,
+        "random_state": null,
+        "solver": "lsqr",
+        "tol": 0.0001
+      },
+      "targets": [
+        "rating",
+        "inclusion"
+      ]
+    },
+    "mpnet_inclusion_krr": {
+      "alpha": 0.1,
+      "gamma": 2.0,
+      "settings": {
+        "coef0": 1.0,
+        "degree": 3,
+        "kernel": "precomputed"
+      },
+      "targets": [
+        "inclusion"
+      ]
+    },
+    "mpnet_svr": {
+      "C": 4.0,
+      "epsilon": 0.3,
+      "gamma": 2.0,
+      "settings": {
+        "cache_size": 200,
+        "coef0": 0.0,
+        "degree": 3,
+        "kernel": "rbf",
+        "max_iter": -1,
+        "shrinking": true,
+        "tol": 0.001,
+        "verbose": false
+      },
+      "targets": [
+        "rating"
+      ]
+    }
+  },
+  "outer_order": [
+    "development-matched-0",
+    "development-matched-1",
+    "development-matched-2",
+    "development-matched-3",
+    "development-matched-4",
+    "development-general-100",
+    "development-general-101",
+    "development-general-102",
+    "development-general-103",
+    "development-general-104"
+  ],
+  "output_schema": {
+    "acceptance": 1,
+    "audit": 1,
+    "comparison": 1,
+    "equivalence": 1,
+    "errors": 1,
+    "prediction_cache": 2,
+    "recommendation": 1,
+    "references": 1,
+    "results": 1
+  },
+  "policy": {
+    "clipping": null,
+    "count": "floor(n*keep+0.5)",
+    "gain_normalization": "(raw_rating-1)/4",
+    "gain_weight": 0.8,
+    "inclusion_weight": 0.2,
+    "keep": 0.65,
+    "name": "historical-fixed",
+    "priority": "linspace(10,1,m)",
+    "probability_conversion": null,
+    "reading_order": "raw_rating_desc_id_lexical_ascending",
+    "selection_order": "gate_desc_id_lexical_ascending"
+  },
+  "protocol_version": "historical-ensemble-fixed-v1",
+  "reference_streams": [
+    {
+      "family_id": "multiclass-logistic/char",
+      "id": "accepted-classical",
+      "preservation": "original saved decisions, policies and canonical metrics; never reapplied",
+      "source": "artifacts/change02/results.json"
+    },
+    {
+      "family_id": "kernel-ridge/bge",
+      "id": "accepted-krr-bge",
+      "preservation": "original saved decisions, policies and canonical metrics; never reapplied",
+      "source": "artifacts/change03/cache-v2/results.json"
+    }
+  ],
+  "references": {
+    "classical_config": {
+      "path": "experiments/classical.json",
+      "sha256": "57306bc585d0afc53c3d063ca50dc9aafe6ae1aa0c654eb36aadf8129bbce5e1"
+    },
+    "classical_recommendation": {
+      "path": "artifacts/change02/recommendation.json",
+      "sha256": "4b0404061abae397b55a2eacd96997daa6ec2f4658976b200c4f09e8da6c1db8"
+    },
+    "classical_results": {
+      "path": "artifacts/change02/results.json",
+      "sha256": "0715b29d6affbd04cb6a94d9928b54b7b96902dd1c1c4ad9e2fbd61289598afa"
+    },
+    "inner_manifest": {
+      "path": "artifacts/change02/inner-splits.json",
+      "sha256": "2bdb3cb9d0b6b5d91cf55b26e7e784a3fc5925318504d9889ccf3f85436f9ef7"
+    },
+    "semantic_config": {
+      "path": "experiments/semantic.json",
+      "sha256": "e8fc48346e2fd40ce4cb4b7ef5ddd09d0f679667b34e171ee81bf05ea6a008b7"
+    },
+    "semantic_embeddings": {
+      "path": "artifacts/change03/cache-v2/embeddings/index.json",
+      "sha256": "a06f8e1d8cb8d252400ee678e630e20aac0bf6448a5592417feec852b4f175c3"
+    },
+    "semantic_models": {
+      "path": "artifacts/change03/cache-v2/models.json",
+      "sha256": "3bba1435e7cacfc8e89b52ad3df781d955a0c9f9a73bafe59e3198d4a01527e2"
+    },
+    "semantic_references": {
+      "path": "artifacts/change03/cache-v2/references.json",
+      "sha256": "4889bf16050864f8a873ff4e013de95fbd85091b776155c1052549edac1170fb"
+    },
+    "semantic_results": {
+      "path": "artifacts/change03/cache-v2/results.json",
+      "sha256": "dd48e066505119b9957b0e1f19789c9a60ce4154256d099e5e88d746e2e8ad13"
+    }
+  },
+  "seeds": {
+    "blas_threads": 1,
+    "diagnostic_random_orders": 10,
+    "diagnostic_random_seed_base": 400000,
+    "diagnostic_random_seed_step": 100,
+    "numeric_threads": 1,
+    "openmp_threads": 1,
+    "protocol_seed": 20261024
+  },
+  "source": {
+    "excluded_payloads": [
+      "predictions",
+      "estimators",
+      "embeddings",
+      "submissions"
+    ],
+    "kind": "read-only inspected provenance",
+    "manifest_module": "reading_priority.historical_ensemble.source",
+    "public_association": {
+      "score": 0.65882,
+      "status": "user-provided external context only; never a target or selector"
+    }
+  },
+  "targets": {
+    "inclusion": "1[Label>1] (integer 0/1)",
+    "normalized_gain_used_as_target": false,
+    "output_semantics": {
+      "inclusion": "raw unbounded binary-target regression score, not a probability",
+      "rating": "raw unbounded regression estimate"
+    },
+    "rating": "Label (integer 1..5)",
+    "unused_targets": [
+      "1[Label>=3]",
+      "((Label-1)/4)^2"
+    ]
+  },
+  "tolerances": {
+    "features": {
+      "atol": 1e-10,
+      "rtol": 1e-10
+    },
+    "fresh_replay": {
+      "atol": 1e-12,
+      "rtol": 1e-12
+    },
+    "fresh_vectors": {
+      "atol": 1e-06,
+      "rtol": 1e-06
+    },
+    "kernels": {
+      "atol": 1e-10,
+      "rtol": 1e-10
+    },
+    "source_outputs": {
+      "atol": 1e-08,
+      "rtol": 1e-08
+    }
+  },
+  "version": 1
+}
