@@ -2,7 +2,7 @@
 
 HCMUT **Data Mining (CO3029)** course assignment. Given **2,494 papers rated 1–5 by one researcher**, predict reading priorities for **596 unrated papers**. A higher score means the researcher should read that paper sooner; this is about **personal reading interest**, not an objective measure of scientific quality.
 
-> **Project status: Change 03 semantic comparison and cache-schema-2 acceptance completed.** The content-identity defect is fixed, 160 tests pass, and fresh/clean/resume/replay checks are accepted. See `experiments/change03.md` and `artifacts/change03/cache-v2/acceptance.json`. Final-holdout performance remains unmeasured, Private unknown, and submission generation planned.
+> **Project status: Change 05 feasibility accepted; limited Change 06 Phase 4 pilot completed and awaiting review.** The frozen `main-v5` snapshot was used without reacquisition. Title+abstract BGE and title+abstract TF-IDF+Ridge both degraded the fixed-policy whole-split score across the ten development partitions; the pilot outcome is **negative**, so further abstract acquisition is **not justified by this pilot**. `337` tests pass, `artifacts/change05/main-v5/acceptance.json` remains complete, and `artifacts/change06/pilot/acceptance.json` reports complete pilot acceptance. Final-holdout performance remains unmeasured, Private unknown, and submission generation is still planned.
 
 ## Competition objective
 
@@ -125,14 +125,20 @@ Current layout (submission generation remains planned):
 │   ├── foundation.py
 │   ├── classical.py
 │   ├── semantic.py
-│   └── semantic_acceptance.py
-├── src/reading_priority/      # data/scorer/splits, classical and semantic features/models, caches, selection, reports
-├── tests/                     # foundation/classical/semantic, content identity, invalidation, replay, reporting and CLI
-├── experiments/               # foundation.json, classical.json, semantic.json and measured change01/02/03.md
+│   ├── semantic_acceptance.py
+│   ├── abstracts.py            # Change 05 dispatcher
+│   ├── abstracts_acceptance.py # Change 05 proof/certificate driver
+│   └── enriched_pilot.py       # Change 06 limited Phase 4 dispatcher
+├── src/reading_priority/      # data/scorer/splits, classical/semantic/enriched features/models, caches, selection, reports
+├── tests/                     # foundation/classical/semantic/enriched, content identity, invalidation, replay, reporting and CLI
+├── experiments/               # closed configs and measured change01–06.md
 ├── artifacts/change01/        # data report, split manifest, baseline JSON
 ├── artifacts/change02/        # inner splits, cached predictions, comparison, recommendation, decomposition, global oracle, errors
 ├── artifacts/change03/        # preserved pre-fix semantic outputs and blocker evidence
 │   └── cache-v2/              # content-bound vectors/predictions, full comparison/errors, proof receipts and acceptance
+├── artifacts/change04/final/  # historical ensemble replication, proofs and acceptance
+├── artifacts/change05/        # abstract acquisition cache, frozen snapshot, audit, feasibility and acceptance
+├── artifacts/change06/        # enriched pilot references, embeddings, results, analysis, acceptance and replay proof
 ├── pyproject.toml
 ├── uv.lock
 ├── AGENTS.md
@@ -183,6 +189,9 @@ Public external data, pretrained models, and third-party code may be used with c
 | Classical nested development (general, diagnostic) | 0.518683 | 0.844115 | 0.640852 ± 0.029323 | Not used | Unknown |
 | Semantic development-selected KRR/BGE (matched, primary) | 0.468351 | 0.818357 | 0.595542 ± 0.019373 | Not used | Unknown |
 | Semantic development-selected KRR/BGE (general, diagnostic) | 0.547559 | 0.822554 | 0.655119 ± 0.026418 | Not used | Unknown |
+| Change 06 title-only BGE, fixed policy (matched, diagnostic) | 0.462236 | 0.831331 | 0.594040 ± 0.018742 | Not used | Unknown |
+| Change 06 title+abstract BGE, fixed policy (matched, diagnostic) | 0.455798 | 0.820558 | 0.585898 ± 0.020127 | Not used | Unknown |
+| Change 06 title+abstract TF-IDF/Ridge, fixed policy (matched, diagnostic) | 0.431099 | 0.794242 | 0.558604 ± 0.021775 | Not used | Unknown |
 
 The classical rows are the development-selected `multiclass-logistic/char` family;
 they are optimistic development comparisons over overlapping 298-paper holdouts,
@@ -457,3 +466,153 @@ resume reuses only verified compatible units. `scripts/ensemble_acceptance.py`
 records the executed acceptance actions, offline socket guards, fit/encode
 replay guards, interruption proof, clean snapshot, isolated cross-version
 receipt and proof hashes. Reports regenerate from frozen outputs without fitting.
+
+## Implemented Change 05 external-abstract feasibility
+
+Change 05 asks whether trustworthy public abstracts are worth a later modeling
+experiment. It does **not** fit, encode or score an enriched model. The isolated
+package is `src/reading_priority/abstract_enrichment/`, with
+`scripts/abstracts.py`, `scripts/abstracts_acceptance.py` and the closed
+configuration `experiments/abstracts.json`.
+
+The pipeline attempts all 2,494 train and 596 formatted-test papers, using DOI
+only as a candidate hint and treating non-DOI URLs as invalid for lookup. It
+applies versioned title/year/venue/author rules, bounded inverted-index
+reconstruction, placeholder/title-copy/length screens, cross-title reuse
+quarantine, exact title fallback and separate snapshot/feature identities.
+Reserved-final labels are never looked up; development labels enter only the
+protected coverage/bias report.
+
+Verified command surface:
+
+```bash
+uv sync --frozen
+uv run --frozen python scripts/prepare_data.py --check
+uv run --frozen python scripts/abstracts.py prepare --config experiments/abstracts.json --out artifacts/change05/<run>/references.json
+uv run --frozen python scripts/abstracts.py acquire --config experiments/abstracts.json --references artifacts/change05/<run>/references.json --cache artifacts/change05/main/acquisition --resume
+uv run --frozen python scripts/abstracts.py freeze --config experiments/abstracts.json --references artifacts/change05/main-v5/references.json --cache artifacts/change05/main-v5/acquisition --out artifacts/change05/main-v5/snapshot/index.json
+uv run --frozen python scripts/abstracts.py analyze --config experiments/abstracts.json --snapshot artifacts/change05/main-v5/snapshot/index.json --out artifacts/change05/main-v5/quality.json --audit-out artifacts/change05/main-v5/audit.json
+uv run --frozen python scripts/abstracts.py report --config experiments/abstracts.json --snapshot artifacts/change05/main-v5/snapshot/index.json --quality artifacts/change05/main-v5/quality.json --out artifacts/change05/main-v5/feasibility.md --json-out artifacts/change05/main-v5/feasibility.json
+uv run --frozen python scripts/abstracts.py replay --config experiments/abstracts.json --snapshot artifacts/change05/main-v5/snapshot/index.json --out artifacts/change05/<replay>/snapshot/index.json
+uv run --frozen python scripts/abstracts_acceptance.py proofs --run artifacts/change05/main-v5 --snapshot artifacts/change05/main-v5/snapshot/index.json --references artifacts/change05/main-v5/references.json --quality artifacts/change05/main-v5/quality.json --report artifacts/change05/main-v5/feasibility.json --full
+uv run --frozen python scripts/abstracts_acceptance.py certify --run artifacts/change05/main-v5 --snapshot artifacts/change05/main-v5/snapshot/index.json --report artifacts/change05/main-v5/feasibility.json --out artifacts/change05/main-v5/acceptance.json
+```
+
+Measured accepted run (`artifacts/change05/main-v5/`):
+
+| Population | Usable abstracts / papers | Coverage |
+|---|---:|---:|
+| All train (label-free) | 1,167 / 2,494 | 46.79% |
+| Development (labels only) | 1,028 / 2,196 | 46.81% |
+| Test (label-free) | 284 / 596 | 47.65% |
+
+Three bounded invocations produced 1,902 adopted/complete response units and
+cumulative recorded usage of USD 0.108; the observed source remaining at the
+last probe was USD 0.0009 and no payment was used. The comma-encoding fix made
+8 retried queries return HTTP 200, but all returned zero candidate works, so
+coverage did not change and nothing was silently promoted. Two question-mark
+titles still failed under the first fix; the encoder now handles them, but no
+allowance remained to verify those or 11 other priority queries live.
+
+Missingness by cause (unique train+test): 1,196 not yet queried; 265 queried
+but unmatched/unresolved; 176 matched works without abstracts; 2 matched works
+with rejected/invalid content; 1,451 usable. LICS coverage is strong (73.14%
+development, 74.33% test); LPNMR is 0% because confirmed works returned no
+abstracts. No content was quarantined; the two reused abstract groups are
+same-normalized-title duplicate submissions.
+
+Updated recommendations (`feasibility-review.json`): **further acquisition —
+conditional-proceed** only with a free key or explicit multi-day allowance
+(about USD 1.46 estimated for 1,461 deferred papers; roughly 15 anonymous days
+or 2 days with a free USD 1/day key), otherwise stop at this snapshot; and
+**bounded modeling pilot — stop** because current coverage is venue/content
+biased and cannot support a general ranking-improvement claim, even though the
+exact title-only fallback makes partial enrichment engineering-viable.
+
+Engineering acceptance is complete: `artifacts/change05/main-v5/acceptance.json`
+has all checks passing. Offline replay from the portable snapshot reproduces the
+same provenance/feature identities and sidecar bytes; clean reproduction from a
+relocated source checkout reproduces quality and report JSON exactly; content or
+state changes invalidate the dependency identity; and interruption/resume does
+not duplicate completed units. The Change 05 acceptance suite (324 tests),
+`prepare_data.py --check` and the 1,000-case evaluator verification passed.
+
+**No enriched feature fitting, embedding extraction, prediction, submission,
+Kaggle action or automatic Change 06 was performed by Change 05.** A separately
+authorized limited Phase 4 pilot is documented below as Change 06; broad Phase 4
+search remains unapproved. See `experiments/change05.md` for the full rules,
+audit notes, resource accounting and limitations.
+
+## Implemented Change 06 limited Phase 4 enriched-reading pilot
+
+The user authorized a bounded exploratory Phase 4 pilot on the immutable
+`main-v5` snapshot after accepting the Change 05 feasibility review. No API
+acquisition, final-holdout access, Kaggle action, external model, encoder
+fine-tuning, ensemble-weight search or automatic follow-up was performed. The
+frozen feature-input identity is
+`a5ac711d6b23cadc80ac5cb8860851f6fd3d31cb8eb0bff9466953220e7502c9`.
+
+The isolated package is `src/reading_priority/enriched_pilot/`, with
+`scripts/enriched_pilot.py` and the closed configuration
+`experiments/enriched_pilot.json`. Three fixed representations use identical ten
+outer partitions, a fixed `top-gain` 0.70 selection/ordering policy and the
+official Q/R harmonic score:
+
+| ID | Representation | Estimator |
+|---|---|---|
+| `title_bge` | accepted title-only BGE | accepted Change 03 KRR/BGE saved predictions; same per-outer alpha/gamma |
+| `enriched_bge` | exact title+abstract for usable text, exact title otherwise | KRR, same per-outer alpha/gamma |
+| `enriched_tfidf_ridge` | same frozen enriched text | word TF-IDF fit inside each training fold + Ridge alpha 1 |
+
+The primary representation-only comparison is `enriched_bge - title_bge`.
+The title-only baseline's fixed-policy matched score is `0.594040`; its saved
+original-policy matched context is `0.595542`. Enriched BGE scores
+`0.585898 ± 0.020127`, and TF-IDF/Ridge scores `0.558604 ± 0.021775`. Enriched BGE
+is negative in `0/5` matched and `0/5` general folds: matched score delta
+`-0.008142` (Q `-0.006438`, R `-0.010773`), general delta `-0.014201`. The
+TF-IDF/Ridge challenger is also negative in every fold.
+
+Development usable coverage is `1,028/2,196 = 46.81%`; `1,168` papers use the
+exact title fallback. Only two BGE inputs were truncated by the 512-token limit.
+The enriched representation lost `0.017184` usable-abstract Q contribution while
+gaining `0.008416` on the fallback stratum. LICS Q contribution fell by
+`0.005807`, LICS recovered worthwhile papers fell by 16, and rating-1 LICS
+inclusions rose by 11; CAV lost 15 recovered worthwhile papers. KR and LPNMR had
+small positive changes that did not offset the losses. These are conditional
+stratum diagnostics within the global decisions, not independent competition
+scores.
+
+Predeclared outcome rules classify the primary result as **negative**; the
+secondary TF-IDF/Ridge result is also negative. Additional abstract acquisition
+is **not justified by this pilot**. Final performance is unmeasured and Private
+performance is unknown.
+
+Verified commands:
+
+```bash
+uv sync --frozen
+uv run --frozen python scripts/prepare_data.py --check
+uv run --frozen python scripts/enriched_pilot.py prepare --config experiments/enriched_pilot.json --out artifacts/change06/pilot/references.json
+uv run --frozen python scripts/enriched_pilot.py encode --config experiments/enriched_pilot.json --references artifacts/change06/pilot/references.json --out artifacts/change06/pilot/enriched/embeddings/index.json --fresh
+uv run --frozen python scripts/enriched_pilot.py run --config experiments/enriched_pilot.json --references artifacts/change06/pilot/references.json --embeddings artifacts/change06/pilot/enriched/embeddings/index.json --out artifacts/change06/pilot/results.json
+uv run --frozen python scripts/enriched_pilot.py report --config experiments/enriched_pilot.json --results artifacts/change06/pilot/results.json --embeddings artifacts/change06/pilot/enriched/embeddings/index.json --out artifacts/change06/pilot/report.md --json-out artifacts/change06/pilot/analysis.json
+uv run --frozen python scripts/enriched_pilot.py verify --config experiments/enriched_pilot.json --references artifacts/change06/pilot/references.json --results artifacts/change06/pilot/results.json --embeddings artifacts/change06/pilot/enriched/embeddings/index.json --report artifacts/change06/pilot/report.md --json-out artifacts/change06/pilot/analysis.json --out artifacts/change06/pilot/acceptance.json
+```
+
+`encode` forces local-only pinned BGE loading; `run`, `report` and `verify` are
+vector-cache-only. `verify` fresh-fits both enriched configurations and replays
+the analysis/report. Enriched vector content is bound to exact text fingerprints,
+the snapshot/feature identities, encoder assets and inference profile; a changed
+abstract or state invalidates the dependent cache. A second fresh-process
+extraction to `artifacts/change06/replay/` reproduced all nine shard bytes and the
+BGE content identity exactly; stable outer results/analysis matched, with only
+volatile runtime counters differing. The proof is
+`artifacts/change06/replay/proof.json`. This is a same-host, same-locked-
+environment replay with pinned local assets, not a cold-network or cross-hardware
+claim.
+
+Engineering acceptance is complete at
+`artifacts/change06/pilot/acceptance.json`. The full suite has **337 passing
+tests**. Change 06 stops for review and creates no automatic Change 07. See
+`experiments/change06.md` for the full protocol, tables, failure analysis,
+resource accounting and limitations.
