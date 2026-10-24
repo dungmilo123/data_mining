@@ -124,7 +124,7 @@ def _finite(values, rows, name):
     return tuple(float(value) for value in values)
 
 
-def rbf(left, right, gamma=2.0):
+def rbf(left, right, gamma=2.0, row_limit=1898):
     """Source-style RBF similarity on bounded dense row blocks."""
     if isinstance(gamma, bool) or not isinstance(gamma, (int, float)) \
             or not math.isfinite(gamma) or gamma <= 0:
@@ -135,8 +135,8 @@ def rbf(left, right, gamma=2.0):
                            'RBF right')
     if left.shape[1] != right.shape[1]:
         raise ModelError('RBF feature dimensions differ')
-    if left.shape[0] > 1898 or right.shape[0] > 1898:
-        raise ModelError('RBF matrix exceeds the declared 1,898-row boundary')
+    if left.shape[0] > row_limit or right.shape[0] > row_limit:
+        raise ModelError(f'RBF matrix exceeds the declared {row_limit:,}-row boundary')
     try:
         matrix = rbf_kernel(left, right, gamma=float(gamma))
     except (MemoryError, ValueError) as exc:
@@ -149,12 +149,12 @@ def rbf(left, right, gamma=2.0):
     return matrix
 
 
-def sparse_gram(left, right, name):
+def sparse_gram(left, right, name, row_limit=1898):
     """Bounded n×n Gram matrix; never densify the vocabulary dimension."""
     if left is None or right is None:
         return None
-    if left.shape[0] > 1898 or right.shape[0] > 1898:
-        raise ModelError(f'{name} Gram matrix exceeds the 1,898-row boundary')
+    if left.shape[0] > row_limit or right.shape[0] > row_limit:
+        raise ModelError(f'{name} Gram matrix exceeds the {row_limit:,}-row boundary')
     if left.shape[1] != right.shape[1]:
         raise ModelError(f'{name} feature dimensions differ')
     try:
@@ -276,7 +276,8 @@ def fit_mpnet_svr(train_matrix, labels, predict_matrix, train_ids, predict_ids,
 
 
 def fit_mpnet_inclusion_krr(train_matrix, labels, predict_matrix, train_ids,
-                            predict_ids, settings, alpha=0.1, gamma=2.0):
+                            predict_ids, settings, alpha=0.1, gamma=2.0,
+                            row_limit=1898):
     """Explicit fallback gate: RBF KRR on binary inclusion, no intercept."""
     train_matrix = checked_matrix(train_matrix, train_matrix.shape[0], 'KRR training')
     predict_matrix = checked_matrix(predict_matrix, predict_matrix.shape[0], 'KRR prediction')
@@ -287,8 +288,8 @@ def fit_mpnet_inclusion_krr(train_matrix, labels, predict_matrix, train_ids,
         raise ModelError('KRR feature dimensions differ')
     if set(train_ids) & set(predict_ids):
         raise ModelError('KRR training and prediction IDs overlap')
-    train_kernel = rbf(train_matrix, train_matrix, gamma)
-    predict_kernel = rbf(predict_matrix, train_matrix, gamma)
+    train_kernel = rbf(train_matrix, train_matrix, gamma, row_limit=row_limit)
+    predict_kernel = rbf(predict_matrix, train_matrix, gamma, row_limit=row_limit)
     try:
         model = KernelRidge(alpha=float(alpha), kernel=settings['kernel'],
                             gamma=settings['gamma'] if 'gamma' in settings else None,
@@ -314,15 +315,16 @@ def fit_mpnet_inclusion_krr(train_matrix, labels, predict_matrix, train_ids,
     return HeadOutput(None, _finite(values, len(predict_ids), 'KRR inclusion'), info)
 
 
-def mixed_kernels(semantic_train, semantic_predict, blocks, gamma=2.0):
+def mixed_kernels(semantic_train, semantic_predict, blocks, gamma=2.0,
+                  row_limit=1898):
     """Source-ordered RBF + title Gram + unscaled-author Gram matrices."""
     semantic_train = checked_matrix(semantic_train, semantic_train.shape[0], 'BGE training')
     semantic_predict = checked_matrix(semantic_predict, semantic_predict.shape[0],
                                      'BGE prediction')
     if semantic_train.shape[1] != semantic_predict.shape[1]:
         raise ModelError('BGE semantic feature dimensions differ')
-    train_kernel = rbf(semantic_train, semantic_train, gamma)
-    predict_kernel = rbf(semantic_predict, semantic_train, gamma)
+    train_kernel = rbf(semantic_train, semantic_train, gamma, row_limit=row_limit)
+    predict_kernel = rbf(semantic_predict, semantic_train, gamma, row_limit=row_limit)
     title_train = blocks['title_train']
     predict_title = blocks['title_predict']
     author_train = blocks['author_train']
@@ -333,13 +335,13 @@ def mixed_kernels(semantic_train, semantic_predict, blocks, gamma=2.0):
         raise ModelError('author Gram blocks are incomplete')
     title_train_gram = author_train_gram = None
     if title_train is not None:
-        title_train_gram = sparse_gram(title_train, title_train, 'title')
-        title_predict_gram = sparse_gram(predict_title, title_train, 'title')
+        title_train_gram = sparse_gram(title_train, title_train, 'title', row_limit=row_limit)
+        title_predict_gram = sparse_gram(predict_title, title_train, 'title', row_limit=row_limit)
         train_kernel = train_kernel + float(blocks['title_coefficient']) * title_train_gram
         predict_kernel = predict_kernel + float(blocks['title_coefficient']) * title_predict_gram
     if author_train is not None:
-        author_train_gram = sparse_gram(author_train, author_train, 'author')
-        author_predict_gram = sparse_gram(author_predict, author_train, 'author')
+        author_train_gram = sparse_gram(author_train, author_train, 'author', row_limit=row_limit)
+        author_predict_gram = sparse_gram(author_predict, author_train, 'author', row_limit=row_limit)
         # The .10 coefficient is on the unscaled author Gram, not (.4)^2.
         train_kernel = train_kernel + float(blocks['author_coefficient']) * author_train_gram
         predict_kernel = predict_kernel + float(blocks['author_coefficient']) * author_predict_gram
@@ -349,7 +351,8 @@ def mixed_kernels(semantic_train, semantic_predict, blocks, gamma=2.0):
 
 
 def fit_bge_mixed_krr(semantic_train, labels, semantic_predict, blocks,
-                      train_ids, predict_ids, settings, alpha=1.0, gamma=2.0):
+                      train_ids, predict_ids, settings, alpha=1.0, gamma=2.0,
+                      row_limit=1898):
     """Two-output RBF + .15 title Gram + .10 unscaled-author Gram KRR."""
     semantic_train = checked_matrix(semantic_train, semantic_train.shape[0], 'BGE training')
     semantic_predict = checked_matrix(semantic_predict, semantic_predict.shape[0],
@@ -380,7 +383,8 @@ def fit_bge_mixed_krr(semantic_train, labels, semantic_predict, blocks,
         {'title_train': train_title, 'title_predict': predict_title,
          'author_train': train_author, 'author_predict': predict_author,
          'title_coefficient': blocks['title_coefficient'],
-         'author_coefficient': blocks['author_coefficient']}, gamma)
+         'author_coefficient': blocks['author_coefficient']}, gamma,
+        row_limit=row_limit)
     try:
         model = KernelRidge(alpha=float(alpha), kernel=settings['kernel'],
                             gamma=settings['gamma'] if 'gamma' in settings else None,

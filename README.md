@@ -2,7 +2,7 @@
 
 HCMUT **Data Mining (CO3029)** course assignment. Given **2,494 papers rated 1–5 by one researcher**, predict reading priorities for **596 unrated papers**. A higher score means the researcher should read that paper sooner; this is about **personal reading interest**, not an objective measure of scientific quality.
 
-> **Project status: Change 05 feasibility accepted; limited Change 06 Phase 4 pilot completed and awaiting review.** The frozen `main-v5` snapshot was used without reacquisition. Title+abstract BGE and title+abstract TF-IDF+Ridge both degraded the fixed-policy whole-split score across the ten development partitions; the pilot outcome is **negative**, so further abstract acquisition is **not justified by this pilot**. `337` tests pass, `artifacts/change05/main-v5/acceptance.json` remains complete, and `artifacts/change06/pilot/acceptance.json` reports complete pilot acceptance. Final-holdout performance remains unmeasured, Private unknown, and submission generation is still planned.
+> **Project status: Change 07 local finalization complete; awaiting human review.** The sealed primary `semantic-krr-bge` passed the one-time 2,196→298 confirmation (score `0.560914`; audit passed) and was fitted on all 2,494 training papers for the 596 formatted-test papers. The fallback `classical-char` scored `0.566052` and was retained as fallback, not promoted. The published CSV SHA-256 is `85c26d8b81992e00cd1c1d068774655a735cdd1de3a56b75a15d257814e56dec`; clean locked-environment reproduction is byte-identical; **382 tests pass**. The user later reported a Kaggle **Public** score of `0.66303` for this CSV; Private remains unknown. No upload was performed by this workflow and the Public feedback was not used to reselect the sealed model.
 
 ## Competition objective
 
@@ -111,7 +111,7 @@ Previous work outside this fresh repository reported roughly **0.595** on test-l
 
 ## Repository layout and reproducibility
 
-Current layout (submission generation remains planned):
+Current layout:
 
 ```text
 .
@@ -128,10 +128,11 @@ Current layout (submission generation remains planned):
 │   ├── semantic_acceptance.py
 │   ├── abstracts.py            # Change 05 dispatcher
 │   ├── abstracts_acceptance.py # Change 05 proof/certificate driver
-│   └── enriched_pilot.py       # Change 06 limited Phase 4 dispatcher
-├── src/reading_priority/      # data/scorer/splits, classical/semantic/enriched features/models, caches, selection, reports
-├── tests/                     # foundation/classical/semantic/enriched, content identity, invalidation, replay, reporting and CLI
-├── experiments/               # closed configs and measured change01–06.md
+│   ├── enriched_pilot.py       # Change 06 limited Phase 4 dispatcher
+│   └── finalize.py             # Change 07 finalization dispatcher
+├── src/reading_priority/      # data/scorer/splits, classical/semantic/enriched/finalization, caches, selection, reports
+├── tests/                     # foundation/classical/semantic/enriched/finalization, content identity, invalidation, replay, reporting and CLI
+├── experiments/               # closed configs and measured change01–07.md
 ├── artifacts/change01/        # data report, split manifest, baseline JSON
 ├── artifacts/change02/        # inner splits, cached predictions, comparison, recommendation, decomposition, global oracle, errors
 ├── artifacts/change03/        # preserved pre-fix semantic outputs and blocker evidence
@@ -139,6 +140,7 @@ Current layout (submission generation remains planned):
 ├── artifacts/change04/final/  # historical ensemble replication, proofs and acceptance
 ├── artifacts/change05/        # abstract acquisition cache, frozen snapshot, audit, feasibility and acceptance
 ├── artifacts/change06/        # enriched pilot references, embeddings, results, analysis, acceptance and replay proof
+├── artifacts/change07/        # finalization comparison, sealed decision, confirmation receipt, submission, reproduction and acceptance
 ├── pyproject.toml
 ├── uv.lock
 ├── AGENTS.md
@@ -152,7 +154,7 @@ uv sync --frozen
 uv run --frozen python scripts/prepare_data.py --check
 ```
 
-Implemented commands appear below. Final-model selection and submission generation remain planned. Dependency/model pins, seeds, hardware/runtime, provenance and input/artifact hashes are recorded for the verified experiments. The uncommitted Change 03 source snapshot is identified by its production source fingerprint; no final CSV or new commit is implied.
+Implemented commands appear below. Change 07 final selection, one-time confirmation and local submission generation are implemented and accepted; no Kaggle upload occurred. Dependency/model pins, seeds, hardware/runtime, provenance and input/artifact hashes are recorded for the verified experiments. The uncommitted Change 03 source snapshot is identified by its production source fingerprint; no final CSV or new commit is implied.
 
 ## Submission format
 
@@ -192,8 +194,10 @@ Public external data, pretrained models, and third-party code may be used with c
 | Change 06 title-only BGE, fixed policy (matched, diagnostic) | 0.462236 | 0.831331 | 0.594040 ± 0.018742 | Not used | Unknown |
 | Change 06 title+abstract BGE, fixed policy (matched, diagnostic) | 0.455798 | 0.820558 | 0.585898 ± 0.020127 | Not used | Unknown |
 | Change 06 title+abstract TF-IDF/Ridge, fixed policy (matched, diagnostic) | 0.431099 | 0.794242 | 0.558604 ± 0.021775 | Not used | Unknown |
+| Change 07 confirmatory primary `semantic-krr-bge` (final 298) | 0.420586 | 0.841772 | 0.560914 | 0.66303 (user-reported Public) | Unknown |
+| Change 07 confirmatory fallback `classical-char` (final 298) | 0.420175 | 0.867089 | 0.566052 | Not used | Unknown |
 
-The classical rows are the development-selected `multiclass-logistic/char` family;
+The user-reported Change 07 Public score is external feedback only; it was not used to alter the sealed primary/fallback decision. The classical rows are the development-selected `multiclass-logistic/char` family;
 they are optimistic development comparisons over overlapping 298-paper holdouts,
 not independent or final estimates. Final-holdout performance is unmeasured and
 Private performance is unknown.
@@ -616,3 +620,51 @@ Engineering acceptance is complete at
 tests**. Change 06 stops for review and creates no automatic Change 07. See
 `experiments/change06.md` for the full protocol, tables, failure analysis,
 resource accounting and limitations.
+
+## Implemented Change 07 finalization and local submission
+
+Change 07 closes the candidate set to four frozen deployment tuples and executes
+one bounded development comparison, one sealed primary/fallback decision, one
+2,196→298 confirmatory event, and a full 2,494→596 training/prediction run with
+independent structural validation and clean locked-environment reproduction. The
+primary is `semantic-krr-bge`; the distinct fallback is `classical-char`. The
+higher fallback final score was reported but did not promote the fallback.
+
+| Item | Measured result |
+|---|---|
+| Frozen matched leader | `historical-full` `0.600569` |
+| Primary development mean | `semantic-krr-bge` `0.595254 ± 0.017672` |
+| Fallback development mean | `classical-char` `0.589344 ± 0.015454` |
+| Confirmatory primary score | `0.560914` (Q `0.420586`, R `0.841772`, 209 selected) |
+| Confirmatory fallback score | `0.566052` (Q `0.420175`, R `0.867089`, 209 selected) |
+| Material audit | passed for both; no flag |
+| Published CSV | 596 rows, 418 selected, SHA-256 `85c26d8b81992e00cd1c1d068774655a735cdd1de3a56b75a15d257814e56dec` |
+| Structural validation | all checks passed |
+| Clean reproduction | byte-identical CSV; zero new final evaluations |
+| Private performance | unknown; no Kaggle action |
+
+The exact command sequence, decisions, development tables, diagnostics, costs,
+source-correction disclosure and limitations are in `experiments/change07.md`
+and `artifacts/change07/main-v3/`. Execution stops at `awaiting-human-review`;
+no upload or automatic follow-up change is performed.
+
+### Verified Change 07 commands
+
+```bash
+uv sync --frozen
+uv run --frozen python scripts/prepare_data.py --check
+uv run --frozen python scripts/foundation.py verify-evaluator --seed 20261023 --cases 1000
+uv run --frozen python -m unittest discover -s tests -t . -v
+uv run --frozen python scripts/finalize.py prepare --config experiments/finalization.json --run artifacts/change07/main-v3
+uv run --frozen python scripts/finalize.py compare --config experiments/finalization.json --run artifacts/change07/main-v3
+uv run --frozen python scripts/finalize.py decide --config experiments/finalization.json --run artifacts/change07/main-v3
+uv run --frozen python scripts/finalize.py evaluate-final --config experiments/finalization.json --run artifacts/change07/main-v3
+uv run --frozen python scripts/finalize.py generate --config experiments/finalization.json --decision artifacts/change07/main-v3/decision.json --final-receipt artifacts/change07/main-v3/final/receipt.json --out artifacts/change07/main-v3/submission
+uv run --frozen python scripts/finalize.py validate-submission --config experiments/finalization.json --bundle artifacts/change07/main-v3/submission
+uv run --frozen python scripts/finalize.py reproduce --config experiments/finalization.json --run artifacts/change07/main-v3 --workdir /tmp/opencode/change07-clean
+uv run --frozen python scripts/finalize.py verify --config experiments/finalization.json --run artifacts/change07/main-v3
+uv run --frozen python scripts/finalize.py report --config experiments/finalization.json --run artifacts/change07/main-v3
+```
+
+`artifacts/change07/main-v3/submission/submission.csv` is the local candidate
+for human review. No Kaggle submission was made.
