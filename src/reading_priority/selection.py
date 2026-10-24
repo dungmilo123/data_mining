@@ -6,6 +6,12 @@ the default reading order is expected gain when available, otherwise
 P(Label>1). Equal ordering utilities break by ascending string ID. Priorities
 are encoded as distinct positive integers in reading order with zero for every
 exclusion, so negative Ridge gains never become negative priorities.
+
+Semantic Ridge/KRR/SVR dual-head IDs additionally support the first four
+policies. An optional ID-aligned bounded blend_gain mapping affects blended
+selection only; absent that input all classical behavior remains unchanged.
+Semantic adapters declare clip(raw_gain,0,1) and only interior alphas .25/.5/.75;
+the raw expected_gain field always determines their final reading order.
 """
 from __future__ import annotations
 
@@ -23,6 +29,9 @@ POLICY_MODELS = {
     'top-blend': frozenset({'multiclass-logistic'}),
     'probability-threshold': frozenset({'binary-logistic', 'multiclass-logistic'}),
 }
+SEMANTIC_BUNDLES = frozenset({'semantic-ridge', 'semantic-kernel-ridge', 'semantic-svr'})
+for _policy in ('all', 'top-gain', 'top-probability', 'top-blend'):
+    POLICY_MODELS[_policy] = POLICY_MODELS[_policy] | SEMANTIC_BUNDLES
 
 
 class PolicyError(ValueError):
@@ -38,6 +47,7 @@ class PolicyResult:
     priority: dict[str, int]
     selection_fraction: float
     order_field: str
+    blend_gain_transform: str | None = None
 
     @property
     def selected_set(self):
@@ -212,7 +222,7 @@ def _require(utilities, field, policy):
 
 
 def apply_policy(ids, utilities, model_id, policy_family, *, fraction=None,
-                 alpha=None, threshold=None):
+                  alpha=None, threshold=None, blend_gain=None):
     """Return an ordered selection and priority encoding; never fits a model."""
     checked_ids = _checked_ids(ids)
     if model_id not in POLICY_MODELS['all']:
@@ -221,6 +231,11 @@ def apply_policy(ids, utilities, model_id, policy_family, *, fraction=None,
         raise PolicyError(f'unknown policy family {policy_family!r}')
     if model_id not in POLICY_MODELS[policy_family]:
         raise PolicyError(f'{policy_family} is not compatible with {model_id}')
+    bounded_gain = None
+    if blend_gain is not None:
+        if policy_family != 'top-blend':
+            raise PolicyError('bounded blend gain is only valid for top-blend selection')
+        bounded_gain = _checked_utilities({'p_positive': blend_gain}, checked_ids)['p_positive']
     if not checked_ids:
         if policy_family == 'all':
             config_id, params = 'all', {}
@@ -243,6 +258,10 @@ def apply_policy(ids, utilities, model_id, policy_family, *, fraction=None,
                             selection_fraction=0.0, order_field='expected_gain')
     mapped = _checked_utilities(utilities, checked_ids)
 
+    if model_id in SEMANTIC_BUNDLES:
+        _require(mapped, 'expected_gain', 'semantic dual-head bundle')
+        _require(mapped, 'p_positive', 'semantic dual-head bundle')
+
     params = {}
     if policy_family == 'all':
         selected = list(checked_ids)
@@ -262,7 +281,8 @@ def apply_policy(ids, utilities, model_id, policy_family, *, fraction=None,
         _require(mapped, 'p_positive', policy_family)
         fraction_value = _fraction(fraction, 'fraction')
         alpha_value = _unit_number(alpha, 'alpha')
-        blend = {identity: alpha_value * mapped['expected_gain'][identity]
+        gain_values = mapped['expected_gain'] if bounded_gain is None else bounded_gain
+        blend = {identity: alpha_value * gain_values[identity]
                  + (1.0 - alpha_value) * mapped['p_positive'][identity]
                  for identity in checked_ids}
         ordered_all = tuple(sorted(checked_ids, key=lambda identity: (-blend[identity], identity)))
@@ -284,7 +304,8 @@ def apply_policy(ids, utilities, model_id, policy_family, *, fraction=None,
     fraction_realized = len(ordered) / len(checked_ids) if checked_ids else 0.0
     return PolicyResult(policy_family=policy_family, config_id=config_id, params=params,
                         selected_ids=ordered, priority=priority,
-                        selection_fraction=fraction_realized, order_field=order_field)
+                        selection_fraction=fraction_realized, order_field=order_field,
+                        blend_gain_transform=None if bounded_gain is None else 'provided bounded ID mapping')
 
 
 def rank_map(ids, utilities, field=None):

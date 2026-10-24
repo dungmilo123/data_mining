@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "protocol_version": "semantic-nested-v1",
+  "references": {
+    "classical_config": {"path": "experiments/classical.json", "sha256": "57306bc585d0afc53c3d063ca50dc9aafe6ae1aa0c654eb36aadf8129bbce5e1"},
+    "inner_manifest": {"path": "artifacts/change02/inner-splits.json", "sha256": "2bdb3cb9d0b6b5d91cf55b26e7e784a3fc5925318504d9889ccf3f85436f9ef7"},
+    "classical_results": {"path": "artifacts/change02/results.json", "sha256": "0715b29d6affbd04cb6a94d9928b54b7b96902dd1c1c4ad9e2fbd61289598afa"},
+    "classical_recommendation": {"path": "artifacts/change02/recommendation.json", "sha256": "4b0404061abae397b55a2eacd96997daa6ec2f4658976b200c4f09e8da6c1db8"}
+  },
+  "outer_order": ["development-matched-0", "development-matched-1", "development-matched-2", "development-matched-3", "development-matched-4", "development-general-100", "development-general-101", "development-general-102", "development-general-103", "development-general-104"],
+  "representations": ["char", "mpnet", "bge", "mpnet-char", "bge-char"],
+  "heads": ["ridge", "kernel-ridge", "svr"],
+  "char": {"kind": "tfidf", "analyzer": "char_wb", "ngram_range": [2, 5], "lowercase": true, "min_df": 2, "max_features": 50000, "norm": "l2", "sublinear_tf": false},
+  "hybrid": {"block_weights": [1.0, 1.0], "row_normalization": "l2"},
+  "encoders": {
+    "mpnet": {"model": "sentence-transformers/all-mpnet-base-v2", "revision": "e8c3b32edf5434bc2275fc9bab85f82640a19130", "dimension": 768, "pooling": "mean", "max_tokens": 384, "license": "Apache-2.0"},
+    "bge": {"model": "BAAI/bge-base-en-v1.5", "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a", "dimension": 768, "pooling": "cls", "max_tokens": 512, "license": "MIT"}
+  },
+  "inference": {"device": "cpu", "dtype": "float32", "normalize_embeddings": true, "prompt": "", "default_prompt_name": null, "truncate_dim": null, "batch_size": 32, "seed": 20261024, "threads": 1, "shard_size": 256, "norm_tolerance": 1e-5, "repeat_atol": 1e-6, "repeat_rtol": 1e-6},
+  "threads": {"numeric": 1, "blas": 1, "openmp": 1},
+  "estimators": {
+    "ridge": {"solver": "lsqr", "tol": 1e-6, "max_iter": 1000, "fit_intercept": true},
+    "kernel-ridge": {"kernel": "precomputed", "fit_intercept": false},
+    "svr": {"kernel": "precomputed", "epsilon": 0.1, "tol": 1e-6, "max_iter": 100000, "cache_size": 256, "shrinking": true},
+    "inclusion": {"C": 1, "solver": "newton-cg", "tol": 1e-6, "max_iter": 1000, "l1_ratio": 0.0, "class_weight": null, "fit_intercept": true}
+  },
+  "grids": {"ridge": {"alpha": [1, 10, 100]}, "kernel-ridge": {"alpha": [0.1, 1], "gamma": [0.5, 2]}, "svr": {"C": [1, 10], "gamma": [0.5, 2]}},
+  "policies": {"order": ["all", "top-gain", "top-probability", "top-blend"], "keep_fractions": ["0.50", "0.55", "0.60", "0.65", "0.70", "0.75", "0.80", "0.85", "0.90", "0.95", "1.00"], "blend_alphas": [0.25, 0.5, 0.75], "blend_gain": "clip(raw_gain,0,1)", "ordering": "raw_gain_desc_id_lexical"},
+  "tie": {"absolute_tolerance": 1e-12, "prefer_order": ["all", "selection_fraction_desc", "config_id_lexical"], "leader_heads": ["ridge", "kernel-ridge", "svr"], "leader_representations": ["char", "mpnet", "bge", "mpnet-char", "bge-char"]},
+  "control": {"head": "ridge", "alpha": 10, "inclusion_C": 1, "policy": "top-gain", "fraction": "0.70", "same_fit_all": true},
+  "random": {"count": 10, "seed_base": 400000, "seed_step": 100},
+  "coverage": {"outer": 10, "inner": 30, "families": 15, "tuned_cells": 150, "control_cells": 50, "max_logical_fits": 2050},
+  "output_schema": {"references": 1, "models": 1, "embeddings": 2, "prediction_cache": 2, "results": 1, "comparison": 1, "recommendation": 1, "errors": 1, "acceptance": 1},
+  "numeric_tolerance": 1e-12
+}

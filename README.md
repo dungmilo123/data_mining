@@ -2,7 +2,7 @@
 
 HCMUT **Data Mining (CO3029)** course assignment. Given **2,494 papers rated 1–5 by one researcher**, predict reading priorities for **596 unrated papers**. A higher score means the researcher should read that paper sooner; this is about **personal reading interest**, not an objective measure of scientific quality.
 
-> **Project status: Change 02 classical baselines implemented.** Strict data validation, the exact evaluator, grouped partitions, non-ML diagnostics, and the classical nested comparison are verified below. Semantic challengers and submission generation remain planned. Historical experiments are background, not this repository's validated results.
+> **Project status: Change 03 semantic comparison and cache-schema-2 acceptance completed.** The content-identity defect is fixed, 160 tests pass, and fresh/clean/resume/replay checks are accepted. See `experiments/change03.md` and `artifacts/change03/cache-v2/acceptance.json`. Final-holdout performance remains unmeasured, Private unknown, and submission generation planned.
 
 ## Competition objective
 
@@ -111,7 +111,7 @@ Previous work outside this fresh repository reported roughly **0.595** on test-l
 
 ## Repository layout and reproducibility
 
-Current layout (semantic challengers and submission generation remain planned):
+Current layout (submission generation remains planned):
 
 ```text
 .
@@ -123,12 +123,16 @@ Current layout (semantic challengers and submission generation remain planned):
 ├── scripts/
 │   ├── prepare_data.py
 │   ├── foundation.py
-│   └── classical.py
-├── src/reading_priority/      # data, metric, splits, features, models, selection, nested runner, diagnostics
-├── tests/                     # data, metric/reference, splits, baselines, features, models, selection, classical, diagnostics, reporting, CLI
-├── experiments/               # foundation.json, classical.json, measured change01.md/change02.md
+│   ├── classical.py
+│   ├── semantic.py
+│   └── semantic_acceptance.py
+├── src/reading_priority/      # data/scorer/splits, classical and semantic features/models, caches, selection, reports
+├── tests/                     # foundation/classical/semantic, content identity, invalidation, replay, reporting and CLI
+├── experiments/               # foundation.json, classical.json, semantic.json and measured change01/02/03.md
 ├── artifacts/change01/        # data report, split manifest, baseline JSON
 ├── artifacts/change02/        # inner splits, cached predictions, comparison, recommendation, decomposition, global oracle, errors
+├── artifacts/change03/        # preserved pre-fix semantic outputs and blocker evidence
+│   └── cache-v2/              # content-bound vectors/predictions, full comparison/errors, proof receipts and acceptance
 ├── pyproject.toml
 ├── uv.lock
 ├── AGENTS.md
@@ -142,7 +146,7 @@ uv sync --frozen
 uv run --frozen python scripts/prepare_data.py --check
 ```
 
-Implemented commands appear below. Semantic challengers, final-model selection and submission generation remain planned and must be added **after implementation and verification**. Record dependency versions, pretrained model identifiers and exact revisions, random seeds, hardware, runtime, any external sources, and input/artifact hashes. Keep the exact final CSV and Git commit hash.
+Implemented commands appear below. Final-model selection and submission generation remain planned. Dependency/model pins, seeds, hardware/runtime, provenance and input/artifact hashes are recorded for the verified experiments. The uncommitted Change 03 source snapshot is identified by its production source fingerprint; no final CSV or new commit is implied.
 
 ## Submission format
 
@@ -177,11 +181,19 @@ Public external data, pretrained models, and third-party code may be used with c
 | Non-ML development diagnostics | See table below | 1.0 | See table below | Not used | Unknown |
 | Classical nested development (matched, primary) | 0.455506 | 0.823170 | 0.586131 ± 0.012441 | Not used | Unknown |
 | Classical nested development (general, diagnostic) | 0.518683 | 0.844115 | 0.640852 ± 0.029323 | Not used | Unknown |
+| Semantic development-selected KRR/BGE (matched, primary) | 0.468351 | 0.818357 | 0.595542 ± 0.019373 | Not used | Unknown |
+| Semantic development-selected KRR/BGE (general, diagnostic) | 0.547559 | 0.822554 | 0.655119 ± 0.026418 | Not used | Unknown |
 
 The classical rows are the development-selected `multiclass-logistic/char` family;
 they are optimistic development comparisons over overlapping 298-paper holdouts,
 not independent or final estimates. Final-holdout performance is unmeasured and
 Private performance is unknown.
+
+The semantic rows are likewise post-hoc development-selected on reused,
+overlapping holdouts. Their matched paired delta against the frozen classical
+comparator is +0.009411 (sample SD 0.017776), within observed variability; this
+does not establish an improvement. Separate semantic inner-only nested-winner
+scores are 0.589994 ± 0.023304 matched and 0.651605 ± 0.025316 general.
 
 ## Implemented Change 01 foundation
 
@@ -303,10 +315,74 @@ Run the automated suite:
 uv run --frozen python -m unittest discover -s tests -t . -v
 ```
 
-All 91 tests pass. The full command sequence was also reproduced from a separate
+Change 02 acceptance recorded 91 passing tests. Its full command sequence was reproduced from a separate
 clean temporary checkout with a fresh environment restored by `uv sync --frozen`.
 Data reports and split manifests matched byte for byte; complete baseline result
 fields matched exactly. Change 02's inner memberships, predictions, choices,
 priorities and metrics also reproduced from the clean snapshot. Acceptance logs
 are in `artifacts/change01/clean-reproduction.json` and
 `artifacts/change02/acceptance.json`.
+
+## Implemented Change 03 semantic comparison and content-bound caches
+
+The real offline matrix contains **150 tuned cells and 50 fixed controls** over
+the original ten outer/thirty inner partitions. Five title representations are
+crossed with Ridge, RBF Kernel Ridge and RBF SVR, plus fixed-C binary inclusion
+heads and inner-selected policies. Encoders are pinned MPNet/BGE snapshots;
+hybrids are fixed equal-weight, normalized single-encoder+character blocks.
+No authors, DOI, new metadata predictors, abstracts or encoder fine-tuning enter
+this change. ICLP training records are retained.
+
+**The cache-identity defect is resolved.** Schema 2 hashes exact vector values
+with canonical dtype/shape/ordered-ID headers and C-order little-endian bytes,
+then binds both encoder payload hashes and extraction provenance into the store
+identity. Supervised roots/components carry that digest and its verifiable
+descriptor. A `1e-7` change now invalidates dependent prediction caches even though
+the vectors are numerically close. Numerical tolerances never define cache
+identity. Immutable storage prevents mutation after hashing; stale/corrupt caches
+fail explicitly. Schema-1 artifacts are preserved and are not silently upgraded.
+
+New accepted outputs are under **`artifacts/change03/cache-v2/`**. The old measured
+scores remain valid: all 200 old cells reproduce exactly after the repair. The
+2,431-file preservation inventory confirms that old artifacts were not overwritten.
+See `experiments/change03.md` for the complete matrix, controls, paired effects,
+LICS/high-value examples, resource costs and precise serialization design.
+
+Verified core commands (these paths are already completed; substitute a new
+namespace for fresh reproduction). Original data and historical Change 01/02
+evidence must be restored at their registered checksums first:
+
+```bash
+uv sync --frozen
+uv run --frozen python scripts/semantic.py prepare --config experiments/semantic.json --out artifacts/change03/cache-v2/references.json
+uv run --frozen python scripts/semantic.py acquire-models --config experiments/semantic.json --model-dir artifacts/change03/model-assets --out artifacts/change03/cache-v2/models.json
+uv run --frozen python scripts/semantic.py encode --config experiments/semantic.json --models artifacts/change03/cache-v2/models.json --out artifacts/change03/cache-v2/embeddings/index.json --fresh
+uv run --frozen python scripts/semantic.py run --config experiments/semantic.json --references artifacts/change03/cache-v2/references.json --embeddings artifacts/change03/cache-v2/embeddings/index.json --cache artifacts/change03/cache-v2/predictions --out artifacts/change03/cache-v2/results.json --fresh
+uv run --frozen python scripts/semantic.py summarize --config experiments/semantic.json --results artifacts/change03/cache-v2/results.json --out artifacts/change03/cache-v2/comparison.md --json-out artifacts/change03/cache-v2/comparison.json --recommendation-out artifacts/change03/cache-v2/recommendation.json
+uv run --frozen python scripts/semantic.py analyze-errors --config experiments/semantic.json --results artifacts/change03/cache-v2/results.json --out artifacts/change03/cache-v2/errors.json
+uv run --frozen python scripts/semantic.py verify --config experiments/semantic.json --results artifacts/change03/cache-v2/results.json --out artifacts/change03/cache-v2/acceptance.json
+```
+
+`prepare` requires a new output path. Acquisition is the explicit restoration/
+network stage; `encode` uses verified local assets, excludes final/test titles and
+resumes validated 256-record shards. `run` is vector-cache-only; downstream
+policies/reports cannot encode or fit. CPU PyTorch and the numerical environment
+are pinned. Source/lock/software/content drift requires an explicit fresh cache
+destination, not an overwrite of prior complete outputs.
+
+`verify` additionally requires actual test/reproduction receipts, not just a model
+result. `scripts/semantic_acceptance.py` records command arrays, working directories,
+exits, logs and proofs. Its `offline -- scripts/semantic.py ...` mode prohibits
+sockets/address lookup, and `offline --cache-only` also forbids fitting/encoding.
+The verified `clean`, `fresh-fit`, `replay`, `proofs` and `certify` actions complete
+the acceptance sequence; exact executed commands are in
+`artifacts/change03/cache-v2/execution-evidence.json`.
+
+**160 tests pass.** Fresh locked-environment extraction, full fresh fitting,
+planned interruption/resume, and guarded unchanged replay pass; observed vector
+and utility differences are zero, and all choices/masks/priorities/metrics match.
+Both main and clean verification report complete acceptance. Extraction produces
+4,392 vectors in 18 shards (~142–145 seconds), full fresh matrices take ~1,234–1,246
+stage seconds, and unchanged replay takes ~94 seconds with zero fits/encodes.
+Final holdout remains unmeasured, Private unknown; no test-priority/Kaggle output
+or automatic next change exists.
