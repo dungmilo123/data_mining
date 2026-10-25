@@ -2,7 +2,7 @@
 
 HCMUT **Data Mining (CO3029)** course assignment. Given **2,494 papers rated 1–5 by one researcher**, predict reading priorities for **596 unrated papers**. A higher score means the researcher should read that paper sooner; this is about **personal reading interest**, not an objective measure of scientific quality.
 
-> **Project status: Change 08 complete; retain the Change 07 incumbent; awaiting human review.** The bounded frozen-BGE selection experiment produced no promotion-eligible or exploratory challenger. Its fresh full-data fit and clean locked-environment reproduction recover the incumbent CSV exactly: SHA-256 `85c26d8b81992e00cd1c1d068774655a735cdd1de3a56b75a15d257814e56dec`, 596 rows, 418 selected. **425 tests pass**, all acceptance checks pass, and the original final-consumption journal is unchanged. The user-reported incumbent **Public** score remains `0.66303`; Private remains unknown. See the [Change 08 evidence and commands](#implemented-change-08-bge-selection-policy-optimization).
+> **Project status: Change 09 archived; retain the Change 07 `semantic-krr-bge` incumbent.** The sealed experiment recommended RBF SVM `D:C0.1:g2`; after explicit authorization the challenger CSV was generated and validated (596 rows, 418 selected, SHA-256 `ac0de402ae370efbf4a68faf97eb278d01cc1c37c4155ea30535683d82c0ba1d`). Its user-reported **Public** score is `0.66083`, below the incumbent's `0.66303`, so `semantic-krr-bge` remains the selected submission. The incumbent CSV is byte-identical at `85c26d8b81992e00cd1c1d068774655a735cdd1de3a56b75a15d257814e56dec`. **478 tests pass**, acceptance is complete, clean locked-environment reproduction matches, and the final-consumption journal is unchanged. Private performance is unknown. See the [Change 09 evidence and commands](#implemented-change-09-bounded-inclusion-head-modeling).
 
 ## Competition objective
 
@@ -130,10 +130,11 @@ Current layout:
 │   ├── abstracts_acceptance.py # Change 05 proof/certificate driver
 │   ├── enriched_pilot.py       # Change 06 limited Phase 4 dispatcher
 │   ├── finalize.py             # Change 07 finalization dispatcher
-│   └── selection.py            # Change 08 frozen-BGE policy dispatcher
-├── src/reading_priority/      # data/scorer/splits, classical/semantic/enriched/finalization, caches, selection, reports
-├── tests/                     # foundation/classical/semantic/enriched/finalization, content identity, invalidation, replay, reporting and CLI
-├── experiments/               # closed configs and measured change01–08.md
+│   ├── selection.py            # Change 08 frozen-BGE policy dispatcher
+│   └── inclusion.py            # Change 09 inclusion-head dispatcher
+├── src/reading_priority/      # data/scorer/splits, classical/semantic/enriched/finalization, caches, selection, inclusion_head, reports
+├── tests/                     # foundation/classical/semantic/enriched/finalization, content identity, invalidation, replay, reporting, inclusion-head and CLI
+├── experiments/               # closed configs, inclusion.json and measured change01–09.md
 ├── artifacts/change01/        # data report, split manifest, baseline JSON
 ├── artifacts/change02/        # inner splits, cached predictions, comparison, recommendation, decomposition, global oracle, errors
 ├── artifacts/change03/        # preserved pre-fix semantic outputs and blocker evidence
@@ -143,6 +144,7 @@ Current layout:
 ├── artifacts/change06/        # enriched pilot references, embeddings, results, analysis, acceptance and replay proof
 ├── artifacts/change07/        # finalization comparison, sealed decision, confirmation receipt, submission, reproduction and acceptance
 ├── artifacts/change08/main-v2/ # policy comparison, negative qualification, incumbent replay, clean proof and acceptance
+├── artifacts/change09/main-v1/ # inclusion-head units, nested comparison, recommendation, refusal, clean proof and acceptance
 ├── pyproject.toml
 ├── uv.lock
 ├── AGENTS.md
@@ -202,8 +204,11 @@ Public external data, pretrained models, and third-party code may be used with c
 | Change 08 nested cutoff-only F (matched) | 0.471774 | 0.795301 | 0.592049 ± 0.016199 | Not used | Unknown |
 | Change 08 nested alternative-score S (matched) | 0.469566 | 0.801115 | 0.591604 ± 0.016758 | Not used | Unknown |
 | Change 08 nested count-adaptive A (matched) | 0.471132 | 0.801803 | 0.593161 ± 0.013893 | Not used | Unknown |
+| Change 09 incumbent inclusion head (matched, reused development) | 0.462680 | 0.834750 | 0.595254 ± 0.017672 | Historical feedback only | Unknown |
+| Change 09 nested RBF SVM D (matched) | 0.464873 | 0.840228 | 0.598497 ± 0.017554 | Not used | Unknown |
+| Change 09 fixed deployment RBF SVM D (matched) | 0.464682 | 0.841391 | 0.598618 ± 0.017410 | 0.66083 (user-reported Public) | Unknown |
 
-The user-reported Change 07 Public score is external feedback only; it was not used to alter the sealed primary/fallback decision. The classical rows are the development-selected `multiclass-logistic/char` family;
+The user-reported Change 07 Public score is external feedback only; it was not used to alter the sealed primary/fallback decision. The Change 09 RBF SVM challenger's user-reported Public score is `0.66083`, below the incumbent's `0.66303`; the incumbent remains the selected submission. The classical rows are the development-selected `multiclass-logistic/char` family;
 they are optimistic development comparisons over overlapping 298-paper holdouts,
 not independent or final estimates. Final-holdout performance is unmeasured and
 Private performance is unknown.
@@ -752,3 +757,88 @@ resource scope and development/Public/Private limitations. Retain the previously
 submitted incumbent; these results justify no additional challenger upload.
 Human review remains required. No Kaggle action, automatic replacement or commit
 was performed by this workflow.
+
+## Implemented Change 09 bounded inclusion-head modeling
+
+The additive `src/reading_priority/inclusion_head/` package, `scripts/inclusion.py`
+and `experiments/inclusion.json` test whether the accepted unweighted logistic
+inclusion head is the remaining bottleneck. The BGE encoder, float64 L2 features,
+KRR `alpha=1`/`gamma=2` gain on `(Label-1)/4`, selection score
+`.75*clip(gain,0,1)+.25*P(Label>1)`, `ceil(.70*N)` count, and raw-gain order are
+frozen. Only the inclusion classifier, class weighting, nonlinearity, and grouped
+training-only Platt calibration vary.
+
+The sealed registry contains 24 configurations: A (accepted native C=1 logistic,
+zero fits), B (cost-sensitive logistic), C (squared-hinge linear SVM), D (RBF SVM),
+and E (one shallow balanced tree). All forty Change 08 gain units were imported
+read-only; no candidate refits KRR or encodes. The 960 units and 3,680 base fits are
+inside the sealed 1,000-unit/5,000-fit caps.
+
+**Measured outcome: one promotion recommendation.** Nested
+inner-selected Candidate D `D:C0.1:g2` scores `0.598497` matched (delta `+0.003243`,
+median `+0.003512`, 4/5 positive, worst `-0.000746`); fixed deployment D scores
+`0.598618` (delta `+0.003364`). General nested delta is `-0.001285`, within the
+`-0.003` safeguard. CAV/LICS recall and combined rating-4/5 false-exclusion
+safeguards pass in both layers. B, C and E are rejected. D's ROC-AUC/F1 are not
+uniformly better than A, so the gain is a selection effect under the fixed policy,
+not evidence of a better global classifier.
+
+The original sealed run (`artifacts/change09/main-v1`) correctly refused publication
+because the Change 07 audit covers the original predictive tuple only. After explicit
+user authorization, the separate authorized run (`artifacts/change09/authorized-v1`,
+`experiments/inclusion-authorized.json`) fitted the full-data RBF SVM inclusion head
+and published the validated challenger CSV. The incumbent CSV remains byte-identical
+with SHA-256 `85c26d8b81992e00cd1c1d068774655a735cdd1de3a56b75a15d257814e56dec`.
+
+### Executed Change 09 commands
+
+```bash
+uv sync --frozen
+uv run --frozen python scripts/inclusion.py prepare --config experiments/inclusion.json --run artifacts/change09/main-v1
+uv run --frozen python scripts/inclusion.py replay-incumbent --config experiments/inclusion.json --run artifacts/change09/main-v1
+uv run --frozen python scripts/inclusion.py fit-inclusion --config experiments/inclusion.json --run artifacts/change09/main-v1
+uv run --frozen python scripts/inclusion.py tune --config experiments/inclusion.json --run artifacts/change09/main-v1
+uv run --frozen python scripts/inclusion.py compare --config experiments/inclusion.json --run artifacts/change09/main-v1
+uv run --frozen python scripts/inclusion.py recommend --config experiments/inclusion.json --run artifacts/change09/main-v1
+uv run --frozen python scripts/inclusion.py generate --config experiments/inclusion.json --run artifacts/change09/main-v1
+uv run --frozen python scripts/inclusion.py validate-submissions --config experiments/inclusion.json --run artifacts/change09/main-v1
+uv run --frozen python scripts/inclusion.py reproduce --config experiments/inclusion.json --run artifacts/change09/main-v1 --workdir /tmp/opencode/change09-clean-main-v1
+PYTHONPATH=src uv run --frozen python -m reading_priority.inclusion_head.checks --run artifacts/change09/main-v1
+uv run --frozen python scripts/inclusion.py verify --config experiments/inclusion.json --run artifacts/change09/main-v1
+uv run --frozen python scripts/inclusion.py report --config experiments/inclusion.json --run artifacts/change09/main-v1
+```
+
+Authorized deployment (explicit user authorization for the changed inclusion head):
+
+```bash
+uv run --frozen python scripts/inclusion.py prepare --config experiments/inclusion-authorized.json --run artifacts/change09/authorized-v1
+uv run --frozen python scripts/inclusion.py replay-incumbent --config experiments/inclusion-authorized.json --run artifacts/change09/authorized-v1
+uv run --frozen python scripts/inclusion.py fit-inclusion --config experiments/inclusion-authorized.json --run artifacts/change09/authorized-v1
+uv run --frozen python scripts/inclusion.py tune --config experiments/inclusion-authorized.json --run artifacts/change09/authorized-v1
+uv run --frozen python scripts/inclusion.py compare --config experiments/inclusion-authorized.json --run artifacts/change09/authorized-v1
+uv run --frozen python scripts/inclusion.py recommend --config experiments/inclusion-authorized.json --run artifacts/change09/authorized-v1
+uv run --frozen python scripts/inclusion.py generate --config experiments/inclusion-authorized.json --run artifacts/change09/authorized-v1
+uv run --frozen python scripts/inclusion.py validate-submissions --config experiments/inclusion-authorized.json --run artifacts/change09/authorized-v1
+uv run --frozen python scripts/inclusion.py reproduce --config experiments/inclusion-authorized.json --run artifacts/change09/authorized-v1 --workdir /tmp/opencode/change09-clean-authorized-v1
+PYTHONPATH=src uv run --frozen python -m reading_priority.inclusion_head.checks --run artifacts/change09/authorized-v1
+uv run --frozen python scripts/inclusion.py verify --config experiments/inclusion-authorized.json --run artifacts/change09/authorized-v1
+```
+
+The published challenger CSV is
+`artifacts/change09/authorized-v1/submissions/d-0f1d6750ee9b-v1/submission.csv`,
+SHA-256 `ac0de402ae370efbf4a68faf97eb278d01cc1c37c4155ea30535683d82c0ba1d`,
+596 rows and 418 selected. Its independent validation covers exact IDs, header,
+finite/nonnegative priorities, distinct positives, mask, order, and checksum; clean
+reproduction matches the bytes exactly. The user-reported Public score is `0.66083`,
+below the incumbent's `0.66303`, so the incumbent remains the selected submission.
+
+Clean reproduction independently refits all inclusion heads and calibration in a
+fresh locked environment, matches inner choices, deployment configurations,
+calibrated probabilities, paired masks/results, the recommendation and refusal, and
+the incumbent CSV exactly, and demonstrates interruption/resume after ten complete
+units. The full suite has **478 passing tests**; data preparation and the 1,000-case
+canonical-evaluator checks pass. See `experiments/change09.md` for the sealed
+protocol, full tables, diagnostic definitions, error analysis, resource measurements,
+and limitations. The workflow performed no upload; the user-reported Public score is
+external feedback, and the incumbent remains selected. No automatic replacement was
+performed.
