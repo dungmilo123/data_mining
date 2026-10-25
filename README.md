@@ -2,7 +2,7 @@
 
 HCMUT **Data Mining (CO3029)** course assignment. Given **2,494 papers rated 1–5 by one researcher**, predict reading priorities for **596 unrated papers**. A higher score means the researcher should read that paper sooner; this is about **personal reading interest**, not an objective measure of scientific quality.
 
-> **Project status: Change 07 local finalization complete; awaiting human review.** The sealed primary `semantic-krr-bge` passed the one-time 2,196→298 confirmation (score `0.560914`; audit passed) and was fitted on all 2,494 training papers for the 596 formatted-test papers. The fallback `classical-char` scored `0.566052` and was retained as fallback, not promoted. The published CSV SHA-256 is `85c26d8b81992e00cd1c1d068774655a735cdd1de3a56b75a15d257814e56dec`; clean locked-environment reproduction is byte-identical; **382 tests pass**. The user later reported a Kaggle **Public** score of `0.66303` for this CSV; Private remains unknown. No upload was performed by this workflow and the Public feedback was not used to reselect the sealed model.
+> **Project status: Change 08 complete; retain the Change 07 incumbent; awaiting human review.** The bounded frozen-BGE selection experiment produced no promotion-eligible or exploratory challenger. Its fresh full-data fit and clean locked-environment reproduction recover the incumbent CSV exactly: SHA-256 `85c26d8b81992e00cd1c1d068774655a735cdd1de3a56b75a15d257814e56dec`, 596 rows, 418 selected. **425 tests pass**, all acceptance checks pass, and the original final-consumption journal is unchanged. The user-reported incumbent **Public** score remains `0.66303`; Private remains unknown. See the [Change 08 evidence and commands](#implemented-change-08-bge-selection-policy-optimization).
 
 ## Competition objective
 
@@ -129,10 +129,11 @@ Current layout:
 │   ├── abstracts.py            # Change 05 dispatcher
 │   ├── abstracts_acceptance.py # Change 05 proof/certificate driver
 │   ├── enriched_pilot.py       # Change 06 limited Phase 4 dispatcher
-│   └── finalize.py             # Change 07 finalization dispatcher
+│   ├── finalize.py             # Change 07 finalization dispatcher
+│   └── selection.py            # Change 08 frozen-BGE policy dispatcher
 ├── src/reading_priority/      # data/scorer/splits, classical/semantic/enriched/finalization, caches, selection, reports
 ├── tests/                     # foundation/classical/semantic/enriched/finalization, content identity, invalidation, replay, reporting and CLI
-├── experiments/               # closed configs and measured change01–07.md
+├── experiments/               # closed configs and measured change01–08.md
 ├── artifacts/change01/        # data report, split manifest, baseline JSON
 ├── artifacts/change02/        # inner splits, cached predictions, comparison, recommendation, decomposition, global oracle, errors
 ├── artifacts/change03/        # preserved pre-fix semantic outputs and blocker evidence
@@ -141,6 +142,7 @@ Current layout:
 ├── artifacts/change05/        # abstract acquisition cache, frozen snapshot, audit, feasibility and acceptance
 ├── artifacts/change06/        # enriched pilot references, embeddings, results, analysis, acceptance and replay proof
 ├── artifacts/change07/        # finalization comparison, sealed decision, confirmation receipt, submission, reproduction and acceptance
+├── artifacts/change08/main-v2/ # policy comparison, negative qualification, incumbent replay, clean proof and acceptance
 ├── pyproject.toml
 ├── uv.lock
 ├── AGENTS.md
@@ -196,6 +198,10 @@ Public external data, pretrained models, and third-party code may be used with c
 | Change 06 title+abstract TF-IDF/Ridge, fixed policy (matched, diagnostic) | 0.431099 | 0.794242 | 0.558604 ± 0.021775 | Not used | Unknown |
 | Change 07 confirmatory primary `semantic-krr-bge` (final 298) | 0.420586 | 0.841772 | 0.560914 | 0.66303 (user-reported Public) | Unknown |
 | Change 07 confirmatory fallback `classical-char` (final 298) | 0.420175 | 0.867089 | 0.566052 | Not used | Unknown |
+| Change 08 incumbent fixed tuple (matched, reused development) | 0.462680 | 0.834750 | 0.595254 ± 0.017672 | Historical feedback only | Unknown |
+| Change 08 nested cutoff-only F (matched) | 0.471774 | 0.795301 | 0.592049 ± 0.016199 | Not used | Unknown |
+| Change 08 nested alternative-score S (matched) | 0.469566 | 0.801115 | 0.591604 ± 0.016758 | Not used | Unknown |
+| Change 08 nested count-adaptive A (matched) | 0.471132 | 0.801803 | 0.593161 ± 0.013893 | Not used | Unknown |
 
 The user-reported Change 07 Public score is external feedback only; it was not used to alter the sealed primary/fallback decision. The classical rows are the development-selected `multiclass-logistic/char` family;
 they are optimistic development comparisons over overlapping 298-paper holdouts,
@@ -668,3 +674,81 @@ uv run --frozen python scripts/finalize.py report --config experiments/finalizat
 
 `artifacts/change07/main-v3/submission/submission.csv` is the local candidate
 for human review. No Kaggle submission was made.
+
+## Implemented Change 08 BGE selection-policy optimization
+
+The additive `src/reading_priority/selection_optimization/` package and
+`scripts/selection.py` compare **48 deduplicated policies** on the unchanged BGE
+KRR alpha=1/gamma=2 and C=1 genuine inclusion classifier. Nine fixed fractions
+(.58–.74 by .02), five inclusion scores, and three inclusion-mass adaptive
+multipliers (.90/1.00/1.10) vary selection only; raw-gain reading order and textual
+ID ties are fixed. Adaptive counts are a model-implied heuristic, without a
+calibration or optimality claim. Diagnostics include count/equal-count contrasts,
+all-selected and a conditional nondeployable cutoff oracle.
+
+The ten/thirty outer/inner memberships remain unchanged. All **80 development
+head components** were imported through read-only verified Change 03/07 bridges,
+with zero fresh development fits or encodes. Inner-only F/S/A/global choices and
+modal deployment policies were sealed before outer scoring. Development excludes
+reserved IDs/title groups; full-data labels are available only in audited sealed
+deployment fitting. No additional final evaluation occurred.
+
+**Outcome: retain the incumbent; zero challengers qualify.** Nested matched score
+deltas are F `-0.003205`, S `-0.003650`, A `-0.002093`, global `-0.002265`.
+Both nested and exact deployment evidence fail the frozen qualification rubric;
+no fraction, weight or safeguard was revised after the outcomes. The .64 fixed
+deployment replay scores `0.594379` matched, while adaptive 1.10 scores `0.593009`;
+these are descriptive development-selected replays, not fresh final estimates.
+Reused holdouts overlap and the predictor has historical selection exposure.
+
+### Final evidence and human-review file
+
+- Run: `artifacts/change08/main-v2/`; acceptance is complete and state is
+  `awaiting-human-review`.
+- Local CSV: `artifacts/change08/main-v2/submissions/incumbent-v1/submission.csv`.
+  It is byte-identical to the original Change 07 CSV, with 596 rows and 418
+  selected. All candidate-specific validation checks pass.
+- Evidence: `protocol.json`, `inner-choices.json`, `comparison.json/.md`,
+  `policy-sensitivity.json`, `errors.json`, `recommendation.json`,
+  `submission-manifest.json`, `clean-reproduction.json`, `execution-evidence.json`,
+  `acceptance.json`, and `report.md`.
+- Clean reproduction restores a fresh `uv sync --frozen` environment, independently
+  extracts all **3,090 BGE title vectors**, freshly fits both heads, reruns the
+  development decision procedure without copied Change 08 caches/decisions,
+  and matches utilities, choices, paired results, validations and CSV bytes exactly.
+- A deliberate interruption after ten complete utility units resumes safely;
+  unchanged prediction/tuning/comparison/decision replay passes with
+  fit/encode/network guards. All 22,542 protected historical files and the final
+  consumption journal remain unchanged.
+- **425 tests**, data preparation verification and 1,000 independent-reference
+  evaluator cases pass. Exact commands/log hashes are retained in `checks/`.
+
+### Executed Change 08 commands
+
+The paths below contain completed immutable outputs. For a fresh run, use a new
+run/workdir namespace and restore the checksum-verified original datasets,
+Change 01–07 reference artifacts and pinned local model assets first.
+
+```bash
+uv sync --frozen
+uv run --frozen python scripts/selection.py prepare --config experiments/selection.json --run artifacts/change08/main-v2
+uv run --frozen python scripts/selection.py replay-incumbent --config experiments/selection.json --run artifacts/change08/main-v2
+uv run --frozen python scripts/selection.py predict --config experiments/selection.json --run artifacts/change08/main-v2
+uv run --frozen python scripts/selection.py tune --config experiments/selection.json --run artifacts/change08/main-v2
+uv run --frozen python scripts/selection.py compare --config experiments/selection.json --run artifacts/change08/main-v2
+uv run --frozen python scripts/selection.py recommend --config experiments/selection.json --run artifacts/change08/main-v2
+uv run --frozen python scripts/selection.py generate --config experiments/selection.json --run artifacts/change08/main-v2
+uv run --frozen python scripts/selection.py validate-submissions --config experiments/selection.json --run artifacts/change08/main-v2
+uv run --frozen python scripts/selection.py reproduce --config experiments/selection.json --run artifacts/change08/main-v2 --workdir /tmp/opencode/change08-clean-main-v2
+PYTHONPATH=src uv run --frozen python -m reading_priority.selection_optimization.checks --run artifacts/change08/main-v2
+uv run --frozen python scripts/selection.py verify --config experiments/selection.json --run artifacts/change08/main-v2
+uv run --frozen python scripts/selection.py report --config experiments/selection.json --run artifacts/change08/main-v2
+```
+
+The checks helper executes the full unittest, data-check and evaluator commands
+listed earlier and retains their actual logs. `experiments/change08.md` records
+the full protocol, measured Q/R effects, rejection reasons, source identities,
+resource scope and development/Public/Private limitations. Retain the previously
+submitted incumbent; these results justify no additional challenger upload.
+Human review remains required. No Kaggle action, automatic replacement or commit
+was performed by this workflow.
