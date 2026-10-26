@@ -1,0 +1,94 @@
+{
+  "human_authorized": true,
+  "identity": "61f2700fb5e481b4fdd119e6dc63c80c30cbbb0ee7fce5a1c4555e25a3f3bb39",
+  "instruction": "Explicit user instruction: 'create the suibmission version of the D, Qwen' \u2014 generate the local validated challenger CSV for the sealed qualified D procedure (Qwen3-Embedding-0.6B, no instruction, fixed head and policy, full 2,494-training/596-test populations). No Kaggle upload.",
+  "kind": "explicit-human-representation-publication",
+  "procedure": {
+    "asset_repository_identities": {
+      "qwen": "107e22624c856b366a6460eae8f3854a3de278c6601a5118150866d2a131f1c2"
+    },
+    "candidate": "D",
+    "deployment_source_identity": "2f32c47e190f266eaad9608fd6e9b11c6a62f0d5a9955d500cf506704db59d9b",
+    "development_feature_payload_sha256": "8ae0d6ea7300b3d72f06543a8484c3b24bd09fcf6ed636909a4b5dcd2c3719da",
+    "development_native_payload_sha256": "f32b01d0919398cadef990640a5152296bcd941f41c6d2ef1fa60062e0487c2c",
+    "head": {
+      "C": 1,
+      "class_weight": null,
+      "fit_intercept": true,
+      "l1_ratio": 0.0,
+      "max_iter": 1000,
+      "solver": "newton-cg",
+      "target": "1[Label>1]",
+      "tol": 1e-06
+    },
+    "main_lock_sha256": "c15cc2d40c7dd0dc7772abb0d2e9dbf68138af52270fa5bd5eb33f7685f64af9",
+    "models_identity": "f044cb3f8cb23af381d7645848b7c5405ca44ca04fc2e8030dd4a6c95c9b8c0c",
+    "policy": {
+      "fraction": "0.70",
+      "gain_transform": "clip(raw_gain,0,1)",
+      "gain_weight": 0.75,
+      "id": "fixed:blend-0.75:0.70",
+      "inclusion_weight": 0.25,
+      "ordering": "raw-gain-desc",
+      "priorities": "m..1; zero exclusions",
+      "rounding": "ceiling",
+      "ties": "string-id-ascending"
+    },
+    "population": {
+      "permitted_actions": [
+        "full-training-inclusion-fit",
+        "label-free-test-prediction"
+      ],
+      "protected_final_evaluation": false,
+      "test_input_sha256": "d114e625fc0003c717d421bb4b2c90097fe2b4b141319394b8bacb6553edc032",
+      "test_rows": 596,
+      "training_input_sha256": "d591c126e1a7554895a72749f04ea95be199526d1b05ebe42803783d8be4822a",
+      "training_rows": 2494
+    },
+    "profile": {
+      "add_special_tokens": true,
+      "attn_implementation": "eager",
+      "batch_size": 4,
+      "chat_template": null,
+      "deterministic_algorithms": true,
+      "device": "cpu",
+      "dtype": "float32",
+      "eval": true,
+      "frozen_parameters": true,
+      "input": "exact-title",
+      "instruction": "",
+      "interop_threads": 1,
+      "local_files_only": true,
+      "max_tokens": 512,
+      "native_normalization": "float32-l2",
+      "norm_tolerance": 1e-05,
+      "padding": true,
+      "padding_side": "left",
+      "pooling": "last-valid-token",
+      "prompt": "",
+      "repeat_atol": 1e-06,
+      "repeat_rtol": 1e-06,
+      "seed": 20261026,
+      "shard_size": 128,
+      "supervised_normalization": "float64-l2",
+      "threads": 1,
+      "truncation": true,
+      "truncation_side": "right"
+    },
+    "qualification_identity": "d519c235f083869d725e7202e8038c3c4b2552ec0d4b46b06bad4c7c951fdef4",
+    "recommendation_identity": "cd89a3e80df194f5ae2bb85d2aee19bed1084f0c6413bf4f88351624467eac41",
+    "registry": {
+      "adapter": null,
+      "dimension": 1024,
+      "license": "Apache-2.0",
+      "license_source": "pinned-card",
+      "model": "Qwen/Qwen3-Embedding-0.6B",
+      "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+      "runtime": "main"
+    },
+    "scientific_protocol_identity": "7342d66dc05ae5a7c32935c04b6496898a4575a3f834a4c0eb8c0e735ad294cf",
+    "worker_lock_sha256": "5a1542bdd3adebc48a1a0aab8c929134ebaa7386a5b1cbce7407d2941392ce05"
+  },
+  "schema_version": 1,
+  "scope": "changed-representation"
+}

@@ -2,7 +2,7 @@
 
 HCMUT **Data Mining (CO3029)** course assignment. Given **2,494 papers rated 1–5 by one researcher**, predict reading priorities for **596 unrated papers**. A higher score means the researcher should read that paper sooner; this is about **personal reading interest**, not an objective measure of scientific quality.
 
-> **Project status: Change 09 archived; retain the Change 07 `semantic-krr-bge` incumbent.** The sealed experiment recommended RBF SVM `D:C0.1:g2`; after explicit authorization the challenger CSV was generated and validated (596 rows, 418 selected, SHA-256 `ac0de402ae370efbf4a68faf97eb278d01cc1c37c4155ea30535683d82c0ba1d`). Its user-reported **Public** score is `0.66083`, below the incumbent's `0.66303`, so `semantic-krr-bge` remains the selected submission. The incumbent CSV is byte-identical at `85c26d8b81992e00cd1c1d068774655a735cdd1de3a56b75a15d257814e56dec`. **478 tests pass**, acceptance is complete, clean locked-environment reproduction matches, and the final-consumption journal is unchanged. Private performance is unknown. See the [Change 09 evidence and commands](#implemented-change-09-bounded-inclusion-head-modeling).
+> **Project status: Change 10 implemented; a D/Qwen local challenger CSV now exists after explicit authorization.** The bounded ablation qualifies no-instruction Qwen (D) and its nested selector. The earlier scientific-run refusal is preserved; a later explicit instruction authorized one local D submission, independently validated and reproduced **byte-for-byte** by a fresh extraction/fit replay. CSV: `artifacts/change10/authorized-v1/submissions/d-37d1febf1986-v1/submission.csv`, SHA-256 `4ea8b9c78d2d839bf4952112b7fff2b5a711a4df9121c935f59646fa3fbf200e` (596 rows, 418 selected). The previously submitted Change 07 `semantic-krr-bge` incumbent remains the selected leaderboard submission; **no upload occurred**. Its CSV is unchanged at `85c26d8b81992e00cd1c1d068774655a735cdd1de3a56b75a15d257814e56dec` (user-reported Public `0.66303`). The user reports the authorized Qwen CSV's **Public score as `0.65700`**, below the incumbent; this external feedback did not change any threshold, choice or promotion decision. The full suite runs **537 tests** successfully (one isolated-only skip); all **9 isolated-worker tests** pass. Private performance is unknown. See [Change 10 evidence and commands](#implemented-change-10-scientific-inclusion-representations).
 
 ## Competition objective
 
@@ -131,10 +131,15 @@ Current layout:
 │   ├── enriched_pilot.py       # Change 06 limited Phase 4 dispatcher
 │   ├── finalize.py             # Change 07 finalization dispatcher
 │   ├── selection.py            # Change 08 frozen-BGE policy dispatcher
-│   └── inclusion.py            # Change 09 inclusion-head dispatcher
-├── src/reading_priority/      # data/scorer/splits, classical/semantic/enriched/finalization, caches, selection, inclusion_head, reports
+│   ├── inclusion.py            # Change 09 inclusion-head dispatcher
+│   ├── representations.py     # Change 10 fixed-head representation dispatcher
+│   ├── representations_acceptance.py
+│   └── representation_*worker.py # phase-specific local-only encoder workers
+├── runtimes/specter2/          # separately locked Adapters/Transformers extraction runtime
+├── reproduction/               # authorized clean replay wrapper with asset-copy handling
+├── src/reading_priority/      # data/scorer/splits, models/caches, selection, inclusion_head, representation_inclusion, reports
 ├── tests/                     # foundation/classical/semantic/enriched/finalization, content identity, invalidation, replay, reporting, inclusion-head and CLI
-├── experiments/               # closed configs, inclusion.json and measured change01–09.md
+├── experiments/               # closed configs, inclusion/representation authorization and measured change01–10.md
 ├── artifacts/change01/        # data report, split manifest, baseline JSON
 ├── artifacts/change02/        # inner splits, cached predictions, comparison, recommendation, decomposition, global oracle, errors
 ├── artifacts/change03/        # preserved pre-fix semantic outputs and blocker evidence
@@ -145,6 +150,9 @@ Current layout:
 ├── artifacts/change07/        # finalization comparison, sealed decision, confirmation receipt, submission, reproduction and acceptance
 ├── artifacts/change08/main-v2/ # policy comparison, negative qualification, incumbent replay, clean proof and acceptance
 ├── artifacts/change09/main-v1/ # inclusion-head units, nested comparison, recommendation, refusal, clean proof and acceptance
+├── artifacts/change10/smoke-v2/ # the one authorized corrective preflight; smoke-v1 is preserved
+├── artifacts/change10/main-v1/  # vector/fit/choice/diagnostic evidence, qualification, refusal, reproduction and acceptance
+├── artifacts/change10/authorized-v1/ # explicitly authorized D/Qwen CSV, vectors, independent validation, clean replay and acceptance
 ├── pyproject.toml
 ├── uv.lock
 ├── AGENTS.md
@@ -207,8 +215,12 @@ Public external data, pretrained models, and third-party code may be used with c
 | Change 09 incumbent inclusion head (matched, reused development) | 0.462680 | 0.834750 | 0.595254 ± 0.017672 | Historical feedback only | Unknown |
 | Change 09 nested RBF SVM D (matched) | 0.464873 | 0.840228 | 0.598497 ± 0.017554 | Not used | Unknown |
 | Change 09 fixed deployment RBF SVM D (matched) | 0.464682 | 0.841391 | 0.598618 ± 0.017410 | 0.66083 (user-reported Public) | Unknown |
+| Change 10 fixed-head Qwen D (matched, reused development) | 0.465794 | 0.843524 | 0.600077 ± 0.018808 | Not queried; publication refused | Unknown |
+| Change 10 fixed-head Qwen D (general, diagnostic) | 0.537903 | 0.860094 | 0.661308 ± 0.027979 | Not queried | Unknown |
+| Change 10 nested representation selector (matched) | 0.465992 | 0.843519 | 0.600244 ± 0.017682 | Not queried | Unknown |
+| Change 10 authorized D/Qwen (final 596) | — | — | — | 0.65700 (user-reported Public) | Unknown |
 
-The user-reported Change 07 Public score is external feedback only; it was not used to alter the sealed primary/fallback decision. The Change 09 RBF SVM challenger's user-reported Public score is `0.66083`, below the incumbent's `0.66303`; the incumbent remains the selected submission. The classical rows are the development-selected `multiclass-logistic/char` family;
+The user-reported Change 07 Public score is external feedback only; it was not used to alter the sealed primary/fallback decision. The Change 09 RBF SVM challenger's user-reported Public score is `0.66083`, below the incumbent's `0.66303`; the incumbent remains the selected submission. The authorized Change 10 Qwen CSV's user-reported Public score is `0.65700`, also below the incumbent; it is external feedback only and did not alter the sealed representation choices, thresholds or incumbent selection. The classical rows are the development-selected `multiclass-logistic/char` family;
 they are optimistic development comparisons over overlapping 298-paper holdouts,
 not independent or final estimates. Final-holdout performance is unmeasured and
 Private performance is unknown.
@@ -842,3 +854,132 @@ protocol, full tables, diagnostic definitions, error analysis, resource measurem
 and limitations. The workflow performed no upload; the user-reported Public score is
 external feedback, and the incumbent remains selected. No automatic replacement was
 performed.
+
+## Implemented Change 10 scientific inclusion representations
+
+The additive `src/reading_priority/representation_inclusion/` package and
+`experiments/representations.json` isolate **only the inclusion representation**:
+A is accepted BGE; B is SPECTER2 Classification; C is SPECTER2 Proximity; D is
+full-dimensional Qwen3-Embedding-0.6B without instructions. All model/base/adapter
+revisions, tokenizer assets, cards, weight hashes and extraction profiles are
+pinned. SPECTER2 runs in `runtimes/specter2/` with Adapters 1.3.0 and Transformers
+4.57.6; the accepted root manifest and lock are unchanged.
+
+The genuine unweighted native logistic head remains C=1/newton-cg on float64-L2
+features. All forty accepted KRR gain/native-A units are imported read-only;
+gains, 70% selection, `.75*clip(gain,0,1)+.25*p`, raw-gain order and lexical
+ties are fixed. Each representation uses the same 2,196 development titles,
+ten grouped outer and thirty inner boundaries. Reserved-final and test titles
+are excluded from challenger development, and eligible ICLP training rows remain.
+
+The original preflight is preserved. After explicit human approval, one
+corrective retry fixed set-valued adapter identity/composition validation and
+fail-closed error classification, adding exactly **48 Qwen smoke rows** (96
+cumulative); B/C used their unspent original allowances. All checks passed in
+the new `smoke-v2` seal without changing extraction methods or thresholds.
+
+Measured score results:
+
+| Stream | Matched mean ± SD | General mean ± SD | Outcome |
+|---|---:|---:|---|
+| A, accepted incumbent | 0.595254 ± 0.017672 | 0.659206 ± 0.026064 | Qualified, reference-only |
+| B, SPECTER2 Classification | 0.600959 ± 0.017476 | 0.659438 ± 0.022566 | Rejected: worst general loss and LICS high-value safeguard |
+| C, SPECTER2 Proximity | 0.595442 ± 0.019213 | 0.657827 ± 0.025562 | Rejected: score/consistency/error safeguards |
+| D, no-instruction Qwen | 0.600077 ± 0.018808 | 0.661308 ± 0.027979 | Qualified |
+| Nested representation selector | 0.600244 ± 0.017682 | 0.661589 ± 0.027745 | Qualified |
+
+Qwen's paired matched/general deltas are **+0.004823 / +0.002102**. Its matched
+folds are 5/5 positive; general folds are 3/5 positive. All venue/high-value
+gates pass. The recommendation follows the presealed inner preference
+**B → C → D → A**, after rejecting B/C; it is not chosen by maximum outer mean.
+Singleton fixed-head and fixed-deployment replay share predictions and are not
+independent evidence. These reused, overlapping development folds provide no
+guarantee of better Private performance.
+
+Classification/calibration, blocked cosine/neighbor geometry and fixed-window
+disagreement reports are reporting-only. They preserve cases where improved
+classification diagnostics worsen the competition score and distinguish paper
+appearances from unique papers. Predictive calibration, instructed Qwen,
+regularization sensitivity and expanded model search do not run.
+
+### Reproduction, acceptance, and authorization outcome
+
+- Scientific run: `artifacts/change10/main-v1/`; original publication outcome
+  `submission-refusal.json` is preserved because that run had no representation
+  authorization.
+- Qualified procedure: **D**. A later explicit user instruction authorized one
+  local D submission in the fresh `artifacts/change10/authorized-v1/` namespace.
+- Published local CSV:
+  `artifacts/change10/authorized-v1/submissions/d-37d1febf1986-v1/submission.csv`
+  — SHA-256 `4ea8b9c78d2d839bf4952112b7fff2b5a711a4df9121c935f59646fa3fbf200e`,
+  596 rows, **418 selected**, 178 zeros, unique positive priorities.
+- Authorization `61f2700f…` binds the user instruction to the sealed scientific
+  protocol, qualification, recommendation, frozen Qwen model/profile, fixed
+  head/policy, accepted gain lineage and 2,494-training/596-test populations.
+- Deployment made **one** fresh Qwen extraction over all 3,090 titles and **one**
+  fixed full-data C=1/newton-cg logistic fit; accepted KRR gains were reused
+  read-only. No gain or calibration fit ran, and no test labels were used.
+- Independent on-disk validation reconstructed the mask, raw-gain order,
+  priorities and lexical serialization without the producer. A separate clean
+  replay freshly extracted Qwen and freshly fitted the head, reproducing the
+  CSV **byte-for-byte** (`4ea8b9c7…`). Clean new storage was **2.79 GiB**.
+- Main development evidence remains: three 2,196-title extractions, 120 new
+  logistic fits and forty A imports; clean scientific reproduction matched
+  probabilities, choices, masks/order, metrics and diagnostics exactly.
+- **537 tests** pass with one main-environment skip; all **9** isolated tests
+  pass. Preparation, 1,000 evaluator-reference cases and strict OpenSpec
+  validation pass; actual commands/log hashes are retained.
+- The original refusal, all **24,968 protected historical files**, incumbent CSV
+  (`85c26d8b…`) and final-consumption journal (`fa5514aa…`) remain unchanged.
+  No commit, Kaggle upload or automatic incumbent replacement occurred.
+
+The challenger is ready for human review only. The incumbent remains the
+submitted leaderboard entry; changed-representation final and Private
+performance are unknown.
+
+### Executed Change 10 commands
+
+The paths below contain completed immutable outputs. The single corrective
+retry is already spent; these are execution records, not permission for another
+smoke pass or overwrite. Restore the registered accepted references and exact
+source/assets/locks before any separately authorized reproduction.
+
+```bash
+uv sync --frozen --project runtimes/specter2
+uv run --frozen python scripts/representations.py acquire-models --config experiments/representations.json --run artifacts/change10/assets-v1
+uv run --frozen python scripts/representations.py prepare-retry --config experiments/representations.json --run artifacts/change10/smoke-v2
+uv run --frozen python scripts/representations.py preflight --config experiments/representations.json --run artifacts/change10/smoke-v2 --models artifacts/change10/assets-v1/models.json
+uv run --frozen python scripts/representations.py prepare-development --config experiments/representations.json --run artifacts/change10/main-v1 --preflight artifacts/change10/smoke-v2/protocol.json --models artifacts/change10/assets-v1/models.json
+uv run --frozen python scripts/representations.py encode --config experiments/representations.json --run artifacts/change10/main-v1 --candidate B
+uv run --frozen python scripts/representations.py encode --config experiments/representations.json --run artifacts/change10/main-v1 --candidate C
+uv run --frozen python scripts/representations.py encode --config experiments/representations.json --run artifacts/change10/main-v1 --candidate D
+uv run --frozen python scripts/representations.py fit-inclusion --config experiments/representations.json --run artifacts/change10/main-v1
+uv run --frozen python scripts/representations.py choose --config experiments/representations.json --run artifacts/change10/main-v1
+uv run --frozen python scripts/representations.py compare --config experiments/representations.json --run artifacts/change10/main-v1
+uv run --frozen python scripts/representations.py report --config experiments/representations.json --run artifacts/change10/main-v1
+uv run --frozen python scripts/representations.py diagnose --config experiments/representations.json --run artifacts/change10/main-v1
+uv run --frozen python scripts/representations.py reproduce --config experiments/representations.json --run artifacts/change10/main-v1 --workdir /tmp/opencode/change10-clean-v1
+uv run --frozen python scripts/representations.py qualify --config experiments/representations.json --run artifacts/change10/main-v1
+uv run --frozen python scripts/representations.py generate --config experiments/representations.json --run artifacts/change10/main-v1
+uv run --frozen python scripts/representations.py validate-submission --config experiments/representations.json --run artifacts/change10/main-v1
+uv run --frozen python scripts/representations_acceptance.py checks --run artifacts/change10/main-v1
+PYTHONPATH=src uv run --frozen python -m reading_priority.representation_inclusion.technical_report --run artifacts/change10/main-v1
+uv run --frozen python scripts/representations.py verify --config experiments/representations.json --run artifacts/change10/main-v1
+```
+
+Authorized D publication (this explicit instruction; no upload):
+
+```bash
+uv run --frozen python scripts/representations.py authorize --config experiments/representations.json --scientific-run artifacts/change10/main-v1 --instruction "<explicit D/Qwen publication instruction>" --out experiments/representation-authorized.json
+uv run --frozen python scripts/representations.py generate --config experiments/representations.json --run artifacts/change10/authorized-v1 --scientific-run artifacts/change10/main-v1 --authorization experiments/representation-authorized.json
+uv run --frozen python scripts/representations.py validate-submission --config experiments/representations.json --run artifacts/change10/authorized-v1
+uv run --frozen python reproduction/change10_authorized_clean.py --deployment-run artifacts/change10/authorized-v1 --workdir /tmp/opencode/change10-authorized-clean
+uv run --frozen python scripts/representations.py report-deployment --config experiments/representations.json --run artifacts/change10/authorized-v1
+```
+
+The scientific report is `artifacts/change10/main-v1/report.md`; the authorized
+publication report is `artifacts/change10/authorized-v1/report.md`. Exact
+distributions, diagnostic definitions, per-fold effects, criterion evidence,
+resource costs, provenance, correction history, commands and limitations are in
+`experiments/change10.md`. Stop for human review; there is no automatic archive,
+Kaggle access, further final evaluation or incumbent replacement.
