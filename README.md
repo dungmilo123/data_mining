@@ -1080,3 +1080,66 @@ and zero encodes. See `experiments/change11.md` for the full outcome, calibratio
 and error interpretation, repair history, hashes and exact commands. No CSV,
 Kaggle action, final-holdout reopening, automatic incumbent replacement or
 automatic Change 12 occurred. Private performance remains **unknown**.
+
+## Change 12 — goal-mode offline search (implemented)
+
+A fixed, label-blind offline protocol was added to search for a stronger model
+without touching the leaderboard: 20 holdouts of 298 papers with the observable
+test venue mix (`cav 109, lics 94, kr 76, lpnmr 19`, no `iclp`), normalized-title
+groups kept intact, seeds 42–61, manifest digest
+`b72343caae17201b465c01c23cb08d40080a8dc7d364526ca533fc12a02b281a`.
+A second, never-used-for-selection confirmation protocol uses seeds 62–81
+(digest `c4fe5c92c531a37a7b288a0bc6c7cdeb1091a3c5b3ee69223367f1259a24e503`).
+Every candidate is scored with the exact canonical metric, the fixed policy and a
+paired interval against the reproduced incumbent on identical splits.
+
+| Run | Selection mean | Confirmation mean | Paired delta (confirmation) |
+|---|---:|---:|---:|
+| Incumbent reproduction (BGE title KRR) | 0.60348 | 0.61589 | — |
+| Best frozen kernel ensemble (`multi-specter`) | 0.61546 | not run | — |
+| **Final: 0.75 fine-tuned + 0.25 frozen blend** | **0.61952** | **0.63390** | **+0.01802 [0.01549, 0.02054], 20/20 wins** |
+
+Reported leaderboard outcome: the deployed CSV scored **0.66989** (user-reported
+Public, 2026-10-28) against 0.66303 for the sealed Change 07 incumbent. That is
+external feedback received after the recipe was frozen and was not used for any
+model, threshold or partition decision. It also shows the offline protocol
+under-states the reported Public score by about 0.036, so the 0.66 offline gate
+was too high in absolute leaderboard units; see `experiments/goal-lessons.md`.
+
+The final head sums five kernels — BGE title (gamma 4), Qwen3-Embedding-0.6B
+title (gamma 4), SPECTER2 classification-adapter title (gamma 4), character
+TF-IDF (0.5), and venue/year metadata (0.3) — fits kernel ridge (alpha 1) for the
+expected gain and a kernel logistic head (C=1) for `P(Label>1)`, and blends it
+with a BGE title encoder fine-tuned on the labelled rows (lr 3e-5, 6 candidate
+epochs, bottom 6 layers frozen). Selection keeps the top 66% by
+`0.75*clip(gain)+0.25*P(>1)` and ranks by predicted gain.
+
+The **0.66 offline gate was not met** (best confirmation mean 0.63390;
+`scripts/goal.py gate` therefore exits 1). 24 of the 25 permitted scored variants
+were used; the remaining slot is unspent because the last variants moved by less
+than their own uncertainty. The deployed CSV
+(`artifacts/goal/submission.csv`) has 596 rows and 393 positive priorities and
+passes `validate-submission`. Nothing was uploaded to Kaggle; Public/Private
+feedback was not consulted. External
+components are the pinned local assets already audited in Change 05 (abstract
+snapshot) and Change 10 (Qwen and SPECTER2 weights); abstracts did not help.
+
+```bash
+uv sync --frozen
+uv sync --project runtimes/gpu          # isolated CUDA runtime, root lock untouched
+uv sync --project runtimes/specter2     # isolated SPECTER2 runtime
+uv run --frozen python scripts/prepare_data.py --check
+uv run --frozen python scripts/foundation.py verify-evaluator --seed 20261023 --cases 1000
+uv run --frozen python scripts/goal.py encode-specter --kind title
+uv run --frozen python scripts/goal.py manifest
+uv run --frozen python scripts/goal.py evaluate --candidate incumbent --out artifacts/goal/runs/incumbent.json
+uv run --frozen python scripts/goal.py evaluate --candidate multi-specter --out artifacts/goal/runs/multi-specter.json
+uv run --frozen python scripts/goal.py finetune --name ft-title --epochs 6
+uv run --frozen python scripts/goal.py blend-predictions --predictions artifacts/goal/predictions/ft-title.json --finetune ft-title --candidate multi-specter --weight 0.75 --epoch 4 --policy blend=0.75,fraction=0.66 --protocol confirmation
+uv run --frozen python scripts/goal.py write-submission --candidate multi-specter --finetune ft-title --epoch 4 --weight 0.75 --policy blend=0.75,fraction=0.66 --out artifacts/goal/submission.csv
+uv run --frozen python scripts/goal.py validate-submission --csv artifacts/goal/submission.csv
+uv run --frozen python -m unittest tests.test_goal_metric_references tests.test_goal_protocol tests.test_goal_finetune tests.test_goal_submission -v
+```
+
+See `experiments/goal.md` for the full variant log, oracle headroom, negative
+results and the frozen deployment recipe. Private performance remains **unknown**.
