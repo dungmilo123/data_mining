@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "protocol_version": "change11-reliability-conditional-v1",
+  "features": ["venue", "year", "year_bucket", "title_length", "author_missing", "doi_missing", "author_token_overlap", "bge-pca32", "bge-kmeans8", "nearest-support"],
+  "domain": {"C": 0.1, "sensitivity_C": [0.01, 1], "class_weight": "balanced", "solver": "lbfgs", "max_iter": 2000, "tol": 0.0001, "folds": 5, "seed": 20261101, "variants": ["venue", "metadata", "metadata-bge"], "pca_components": 32, "pca_solver": "full", "clusters": 8, "kmeans_n_init": 10, "density_clip_quantile": 0.99, "density_normalization": "development-mean-one", "training_weights": false},
+  "partitions": {"development": 2196, "test": 596, "reserved": 298, "outer_train": 1898, "inner_train": 1600, "validation": 298, "outer_seeds": [20261101, 20261102, 20261103, 20261104, 20261105], "inner_seeds": [[20261110, 20261111, 20261112], [20261120, 20261121, 20261122], [20261130, 20261131, 20261132], [20261140, 20261141, 20261142], [20261150, 20261151, 20261152]], "year_buckets": [[2016, 2018], [2019, 2021], [2022, 2026]], "venue_quotas": {"cav": 109, "lics": 94, "kr": 76, "lpnmr": 19, "iclp": 0}, "year_targets": {"cav": [30, 41, 38], "lics": [34, 25, 35], "kr": [32, 33, 11], "lpnmr": [5, 3, 11], "iclp": [0, 0, 0]}, "merge_order": [[0, 1], [0, 1, 2]], "search_budget": 1000000, "normalization": "nfkc-casefold-wordspace-v1", "algorithm": "weighted-group-residual-singletons-v1", "matching_bands": [0.60, 0.70]},
+  "models": {"normalization": "float64-l2", "g": {"alpha": 1, "gamma": 2}, "p": {"C": 1, "solver": "newton-cg", "tol": 1e-6, "max_iter": 1000, "l1_ratio": 0.0, "class_weight": null, "fit_intercept": true}, "c_grid": [{"alpha": 0.1, "gamma": 1}, {"alpha": 0.1, "gamma": 2}, {"alpha": 1, "gamma": 1}, {"alpha": 1, "gamma": 2}, {"alpha": 10, "gamma": 1}, {"alpha": 10, "gamma": 2}], "minimum_positives": 2, "kernel": "precomputed-rbf", "fit_intercept": false, "target": "(Label-1)/4", "inner_heads": ["p", "c"], "max_predictive_fits": 135},
+  "policy": {"fraction": "0.70", "blend": 0.75, "count": "ceiling", "ties": "string-id-ascending", "priorities": "m..1; zero exclusions", "variants": ["A", "B1", "B2", "B3"]},
+  "tuning": {"objective": "mean-inner-B3-canonical-score", "tolerance": 1e-12, "ties": ["alpha1-gamma2", "larger-alpha", "gamma2", "canonical-id"], "deployment": ["mode", "mean-all-fifteen", "configuration-ties"], "seal_before": "every-new-outer-score"},
+  "bootstrap": {"seed": 20261111, "replicates": 2000, "percentiles": [2.5, 97.5], "unit": "normalized-title-group", "deduplication": "union-distinct-papers", "qualifying": false},
+  "diagnostics": {"bins": 10, "threshold": 0.5, "minimum_denominator": 1, "support": "density-weight-terciles", "examples_per_category": 3, "oracle_qualifying": false},
+  "qualification": {"test_aware_mean_min": 0.008, "positive_min": 4, "median_gt": 1e-12, "mean_sd_ratio_min": 1, "matched_mean_min": -0.003, "general_mean_min": -0.003, "worst_min": -0.005, "venue_recall_min": -0.03, "high_value_exclusion_max": 0.02, "recall_venues": ["cav", "lics"], "high_value_labels": [4, 5], "required_folds": 5, "high_value_per_venue": true, "null_gate": "fail-with-reason", "precedence": ["B3", "higher-test-aware-mean-B1-B2"], "B1_tie_within": 0.001, "clean_replay_required": true},
+  "metrics": ["canonical-Q", "canonical-R", "canonical-harmonic-score"],
+  "threads": 1,
+  "stages": ["prepare", "audit-shift", "build-partitions", "audit-partitions", "freeze-partitions", "fit-conditional", "tune-conditional", "reliability", "compare", "diagnose", "qualify", "report", "reproduce", "verify"],
+  "new_final_evaluations": 0,
+  "public_feedback_input": false,
+  "deployment": false
+}

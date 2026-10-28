@@ -2,7 +2,7 @@
 
 HCMUT **Data Mining (CO3029)** course assignment. Given **2,494 papers rated 1–5 by one researcher**, predict reading priorities for **596 unrated papers**. A higher score means the researcher should read that paper sooner; this is about **personal reading interest**, not an objective measure of scientific quality.
 
-> **Project status: Change 10 implemented; a D/Qwen local challenger CSV now exists after explicit authorization.** The bounded ablation qualifies no-instruction Qwen (D) and its nested selector. The earlier scientific-run refusal is preserved; a later explicit instruction authorized one local D submission, independently validated and reproduced **byte-for-byte** by a fresh extraction/fit replay. CSV: `artifacts/change10/authorized-v1/submissions/d-37d1febf1986-v1/submission.csv`, SHA-256 `4ea8b9c78d2d839bf4952112b7fff2b5a711a4df9121c935f59646fa3fbf200e` (596 rows, 418 selected). The previously submitted Change 07 `semantic-krr-bge` incumbent remains the selected leaderboard submission; **no upload occurred**. Its CSV is unchanged at `85c26d8b81992e00cd1c1d068774655a735cdd1de3a56b75a15d257814e56dec` (user-reported Public `0.66303`). The user reports the authorized Qwen CSV's **Public score as `0.65700`**, below the incumbent; this external feedback did not change any threshold, choice or promotion decision. The full suite runs **537 tests** successfully (one isolated-only skip); all **9 isolated-worker tests** pass. Private performance is unknown. See [Change 10 evidence and commands](#implemented-change-10-scientific-inclusion-representations).
+> **Project status: Change 11 implemented and accepted — retain the BGE/KRR incumbent.** Label-blind test-aware validation and the bounded conditional-KRR experiment are complete. Ordering-only, selection-only and combined challengers all lose on the primary comparison; none qualifies. The accepted run is `artifacts/change11/main-v3/`, with byte-identical clean replay of 170 scientific artifacts and the report, **584 tests (one skip)**, and preservation of all 25,395 historical files plus earlier Change 11 attempts. Change 11 produced **no CSV or Kaggle action**. The selected Change 07 incumbent remains unchanged at SHA-256 `85c26d8b81992e00cd1c1d068774655a735cdd1de3a56b75a15d257814e56dec` (user-reported Public `0.66303`). Private performance is unknown. See [Change 11 evidence and commands](#implemented-change-11-validation-reliability-and-conditional-priority).
 
 ## Competition objective
 
@@ -134,12 +134,13 @@ Current layout:
 │   ├── inclusion.py            # Change 09 inclusion-head dispatcher
 │   ├── representations.py     # Change 10 fixed-head representation dispatcher
 │   ├── representations_acceptance.py
+│   ├── reliability.py           # Change 11 validation/conditional-priority dispatcher
 │   └── representation_*worker.py # phase-specific local-only encoder workers
 ├── runtimes/specter2/          # separately locked Adapters/Transformers extraction runtime
 ├── reproduction/               # authorized clean replay wrapper with asset-copy handling
-├── src/reading_priority/      # data/scorer/splits, models/caches, selection, inclusion_head, representation_inclusion, reports
+├── src/reading_priority/      # data/scorer/splits, models/caches, selection, inclusion/representation heads, validation_reliability, conditional_priority, reports
 ├── tests/                     # foundation/classical/semantic/enriched/finalization, content identity, invalidation, replay, reporting, inclusion-head and CLI
-├── experiments/               # closed configs, inclusion/representation authorization and measured change01–10.md
+├── experiments/               # closed configs, inclusion/representation authorization and measured change01–11.md
 ├── artifacts/change01/        # data report, split manifest, baseline JSON
 ├── artifacts/change02/        # inner splits, cached predictions, comparison, recommendation, decomposition, global oracle, errors
 ├── artifacts/change03/        # preserved pre-fix semantic outputs and blocker evidence
@@ -153,6 +154,9 @@ Current layout:
 ├── artifacts/change10/smoke-v2/ # the one authorized corrective preflight; smoke-v1 is preserved
 ├── artifacts/change10/main-v1/  # vector/fit/choice/diagnostic evidence, qualification, refusal, reproduction and acceptance
 ├── artifacts/change10/authorized-v1/ # explicitly authorized D/Qwen CSV, vectors, independent validation, clean replay and acceptance
+├── artifacts/change11/partitions-v3/ # accepted label-blind audit, 5 outer/15 inner manifests and freeze
+├── artifacts/change11/main-v3/  # conditional comparison, retain decision, diagnostics, report, clean proof and acceptance
+├── artifacts/change11/repair-*/ # preservation of earlier main-v1/v2 and partition attempts
 ├── pyproject.toml
 ├── uv.lock
 ├── AGENTS.md
@@ -219,6 +223,12 @@ Public external data, pretrained models, and third-party code may be used with c
 | Change 10 fixed-head Qwen D (general, diagnostic) | 0.537903 | 0.860094 | 0.661308 ± 0.027979 | Not queried | Unknown |
 | Change 10 nested representation selector (matched) | 0.465992 | 0.843519 | 0.600244 ± 0.017682 | Not queried | Unknown |
 | Change 10 authorized D/Qwen (final 596) | — | — | — | 0.65700 (user-reported Public) | Unknown |
+| Change 11 incumbent A (test-aware sensitivity) | 0.484751 | 0.836617 | 0.613586 ± 0.017462 | Not queried | Unknown |
+| Change 11 B1, conditional ordering only (test-aware) | 0.482922 | 0.836617 | 0.612090 | Not queried | Unknown |
+| Change 11 B2, conditional selection only (test-aware) | 0.482370 | 0.831365 | 0.610251 | Not queried | Unknown |
+| Change 11 B3, combined (test-aware) | 0.480545 | 0.831365 | 0.608764 | Not queried | Unknown |
+
+Change 11 rows use a new observable-population sensitivity construction, not an independent holdout or a directly comparable replacement for historical matched/general results. The test-aware partitions overlap; all qualification uses paired variants on identical boundaries. The frozen decision is **retain-incumbent**.
 
 The user-reported Change 07 Public score is external feedback only; it was not used to alter the sealed primary/fallback decision. The Change 09 RBF SVM challenger's user-reported Public score is `0.66083`, below the incumbent's `0.66303`; the incumbent remains the selected submission. The authorized Change 10 Qwen CSV's user-reported Public score is `0.65700`, also below the incumbent; it is external feedback only and did not alter the sealed representation choices, thresholds or incumbent selection. The classical rows are the development-selected `multiclass-logistic/char` family;
 they are optimistic development comparisons over overlapping 298-paper holdouts,
@@ -983,3 +993,90 @@ distributions, diagnostic definitions, per-fold effects, criterion evidence,
 resource costs, provenance, correction history, commands and limitations are in
 `experiments/change10.md`. Stop for human review; there is no automatic archive,
 Kaggle access, further final evaluation or incumbent replacement.
+
+## Implemented Change 11 validation reliability and conditional priority
+
+The additive `validation_reliability/` and `conditional_priority/` packages,
+`scripts/reliability.py`, and closed `experiments/reliability.json` implement a
+label-blind train/test shift audit, five test-aware 298-paper outer partitions,
+three 298-paper inner partitions per outer, and a bounded positive-only KRR
+experiment. Training complements remain 1,898 outer / 1,600 inner papers;
+normalized-title groups stay intact. Exact venue/year quotas require no merge.
+ICLP remains in training. Accepted BGE vectors and historical A utilities are
+reused read-only, with **zero new encoder runs**.
+
+The domain AUCs are venue `0.634368`, metadata `0.647201`, metadata+BGE `0.654137`;
+density ESS is `1,459.32/2,196`. Frozen test-aware partitions cover 1,007 unique
+papers in 1,490 appearances, with pairwise overlaps 58–65. These are overlapping
+sensitivity analyses. Matching observable X does not establish equal `P(Label|X)`
+or guarantee Private performance.
+
+Conditional KRR trains only on `Label>1`, estimates normalized gain `c`, and forms
+`e=p*clip(c,0,1)` with the unchanged native logistic inclusion head. Inner-only B3
+tuning seals **alpha=1/gamma=1** before outer scoring. B1 preserves A's mask and
+orders by `e`; B2 selects with `e` but retains raw-g order; B3 does both. All keep
+209/298 papers. The primary test-aware deltas are **−0.001496 / −0.003336 /
+−0.004822**. All three improve only 1/5 primary partitions and fail the frozen
+`+0.008` materiality gate. **Outcome: retain-incumbent; zero qualifiers.**
+
+Raw conditional gain has slightly higher positive-only Spearman on test-aware
+partitions (`0.573109` vs g `0.554558`), but multiplying by p reduces it to
+`0.539494`; the deployed two-part quantity worsens both ordering and selection.
+High-value recall falls from `0.954418` to `0.939264`, with CAV falling from
+`0.939752` to `0.898913`. Detailed calibration, venue/cluster/support errors,
+paired variability, grouped-bootstrap diagnostics and nondeployable oracle bounds
+are in the report. Added model complexity is not justified by this experiment.
+
+### Accepted evidence and reproduction
+
+- Run: `artifacts/change11/main-v3/`; partitions:
+  `artifacts/change11/partitions-v3/`; state: `awaiting-human-review`.
+- Protocol `9e782251ca46db542c8c889a339224791ab5b9bf54e538db6dd9a8704c3a71fa`;
+  scientific configuration bytes remain unchanged through the authorized repairs.
+- **133 unique predictive fits per complete run**, within the 135-fit cap.
+  Inner boundaries fit only p/c; exact duplicate nested/deployment components share caches.
+- Fresh relocated locked-environment replay matches **170 scientific artifacts
+  byte-for-byte**, including freshly fitted components, and matches the report
+  (`d8050929c09783167a0b98d045216c6b371e2ff09c6345b0fda4aa03512eccec`).
+- Interruption/resume preserves committed bytes and runs only the missing 19
+  partitions / 104 inner units. No Change 11 prediction, partition or decision
+  cache is copied into the clean scientific run.
+- **584 tests**, one skip, no failures; preparation and 1,000 evaluator-reference
+  cases pass. Strict OpenSpec validation passes.
+- All **25,395 historical files** and **406 earlier-attempt files** are preserved.
+  Both reference-envelope defects and their user-authorized repairs are documented;
+  failed artifacts are retained. No numerical tolerance replaces exact cache identity.
+- `acceptance.json`, `recommendation.json`, `qualification.json`,
+  `clean-reproduction.json`, `report.md`, `checks/` and `execution/` contain the
+  checked identities, decision and actual command/log receipts.
+
+The following records the accepted run. Use fresh run, partition and workdir
+names for another reproduction. Restore the checksum-verified original datasets
+and accepted Change 01–10 reference bundle first; the source/lock alone does not
+recreate those frozen assets.
+
+```bash
+uv sync --frozen
+RUN=artifacts/change11/main-v3
+PARTITIONS=artifacts/change11/partitions-v3
+uv run --frozen python scripts/reliability.py prepare --run "$RUN" --partitions "$PARTITIONS"
+uv run --frozen python scripts/reliability.py audit-shift --run "$RUN" --partitions "$PARTITIONS"
+uv run --frozen python scripts/reliability.py build-partitions --run "$RUN" --partitions "$PARTITIONS"
+uv run --frozen python scripts/reliability.py audit-partitions --run "$RUN" --partitions "$PARTITIONS"
+uv run --frozen python scripts/reliability.py freeze-partitions --run "$RUN" --partitions "$PARTITIONS"
+uv run --frozen python scripts/reliability.py fit-conditional --run "$RUN" --partitions "$PARTITIONS"
+uv run --frozen python scripts/reliability.py tune-conditional --run "$RUN" --partitions "$PARTITIONS"
+uv run --frozen python scripts/reliability.py reliability --run "$RUN" --partitions "$PARTITIONS"
+uv run --frozen python scripts/reliability.py compare --run "$RUN" --partitions "$PARTITIONS"
+uv run --frozen python scripts/reliability.py diagnose --run "$RUN" --partitions "$PARTITIONS"
+uv run --frozen python scripts/reliability.py reproduce --run "$RUN" --partitions "$PARTITIONS" --workdir /tmp/opencode/change11-clean-v3
+uv run --frozen python scripts/reliability.py qualify --run "$RUN" --partitions "$PARTITIONS"
+uv run --frozen python scripts/reliability.py report --run "$RUN" --partitions "$PARTITIONS"
+uv run --frozen python scripts/reliability.py verify --run "$RUN" --partitions "$PARTITIONS"
+```
+
+The technical report regenerates from saved evidence with zero predictive fits
+and zero encodes. See `experiments/change11.md` for the full outcome, calibration
+and error interpretation, repair history, hashes and exact commands. No CSV,
+Kaggle action, final-holdout reopening, automatic incumbent replacement or
+automatic Change 12 occurred. Private performance remains **unknown**.
