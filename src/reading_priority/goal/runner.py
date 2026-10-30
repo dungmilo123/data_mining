@@ -29,6 +29,7 @@ class Candidate:
     drop_venues: tuple = ()
     bags: int = 1
     gain_model: str = 'krr'
+    inclusion_model: str = 'logistic'
     notes: str = ''
 
 
@@ -77,9 +78,10 @@ def build_bundle(use=('bge',), include_test=False):
             raise FileNotFoundError(
                 f'missing {path}; regenerate with '
                 f'`uv run --frozen python scripts/goal.py encode-specter --kind {kind}`')
-        cached = np.load(path, allow_pickle=False)
-        where = {str(pid): r for r, pid in enumerate(cached['ids'])}
-        bundle.dense[name] = np.stack([cached['vectors'][where[i]] for i in ids])
+        with np.load(path, allow_pickle=False) as cached:
+            where = {str(pid): r for r, pid in enumerate(cached['ids'])}
+            vectors = cached['vectors']
+        bundle.dense[name] = vectors[[where[i] for i in ids]]
     if 'qwen' in use:
         qwen_ids, qwen_vectors = features.load_qwen()
         where = {pid: r for r, pid in enumerate(qwen_ids)}
@@ -87,19 +89,58 @@ def build_bundle(use=('bge',), include_test=False):
         if missing:
             raise ValueError(f'qwen vectors missing for {len(missing)} rows')
         bundle.dense['qwen'] = np.stack([qwen_vectors[where[i]] for i in ids])
+    for name in use:
+        if name in bundle.dense:
+            continue
+        bundle.dense[name] = features.load_dense(name, ids)
     return bundle
+
+
+DENSE_NAMES = ('bge', 'qwen', 'specter', 'specterfull', 'bge-large', 'e5-large',
+               'qwen4-instruct')
+
+
+def dense_blocks(candidate):
+    """Dense caches a candidate needs; ``specter`` and ``specterfull`` are exclusive."""
+    names = {block.name for block in candidate.blocks} & set(DENSE_NAMES)
+    if any(block.name == 'joint' for block in candidate.blocks):
+        names.update(('bge', 'qwen', 'specter'))
+    if 'specterfull' in names:
+        names.discard('specter')
+    return tuple(sorted(names))
 
 
 def _sim(block, bundle, fit_ids, eval_ids):
     where = bundle.index()
     fit_rows = np.array([where[i] for i in fit_ids])
     eval_rows = np.array([where[i] for i in eval_ids])
-    if block.name in ('bge', 'qwen', 'specter', 'specterfull'):
+    if block.name == 'joint':
+        fit_sum = eval_sum = None
+        for name in ('bge', 'qwen', 'specter'):
+            fit_part, eval_part = _sim(Block(name), bundle, fit_ids, eval_ids)
+            if fit_sum is None:
+                fit_sum, eval_sum = fit_part, eval_part
+            else:
+                fit_sum += fit_part
+                eval_sum += eval_part
+        return fit_sum / 3.0, eval_sum / 3.0
+    if block.name in bundle.dense:
         matrix = bundle.dense[block.name]
         fit = matrix[fit_rows]
         rows = matrix[eval_rows]
         return (np.clip(fit @ fit.T, -1.0, 1.0),
                 np.clip(rows @ fit.T, -1.0, 1.0))
+    if block.name in ('openalex-concepts', 'openalex-topics-keywords'):
+        kind = 'concepts' if block.name == 'openalex-concepts' else 'topics-keywords'
+        fit_sparse, eval_sparse = features.openalex_aboutness_block(
+            fit_ids, eval_ids, bundle.titles, kind)
+        return ((fit_sparse @ fit_sparse.T).toarray(),
+                (eval_sparse @ fit_sparse.T).toarray())
+    if block.name == 'references':
+        fit_sparse, eval_sparse = features.reference_block(
+            fit_ids, eval_ids, bundle.titles)
+        return ((fit_sparse @ fit_sparse.T).toarray(),
+                (eval_sparse @ fit_sparse.T).toarray())
     if block.name in ('char', 'word'):
         fit_sparse, eval_sparse = features.tfidf_block(
             [bundle.titles[i] for i in fit_ids], [bundle.titles[i] for i in eval_ids],
@@ -108,8 +149,10 @@ def _sim(block, bundle, fit_ids, eval_ids):
         sim_eval = eval_sparse @ fit_sparse.T
         return (np.asarray(sim_fit.toarray() if hasattr(sim_fit, 'toarray') else sim_fit),
                 np.asarray(sim_eval.toarray() if hasattr(sim_eval, 'toarray') else sim_eval))
-    if block.name == 'authors':
-        tokens = {i: {t for t in str(bundle.authors[i] or '').casefold().split() if t}
+    if block.name in ('authors', 'author-person'):
+        separator = ',' if block.name == 'author-person' else None
+        tokens = {i: {' '.join(t.split()) for t in
+                      str(bundle.authors[i] or '').casefold().split(separator) if t.strip()}
                   for i in fit_ids + eval_ids}
         vocabulary = sorted({t for i in fit_ids for t in tokens[i]})
         where_vocab = {t: k for k, t in enumerate(vocabulary)}
@@ -221,11 +264,41 @@ def predict_ids(candidate, bundle, fit_ids, eval_ids):
         else:
             raise ValueError(f'unknown gain model {candidate.gain_model!r}')
         gain = model.fit(sub_kernel, target[rows]).predict(columns)
-        classifier = LogisticRegression(C=candidate.c, solver='newton-cg', tol=1e-6,
-                                        max_iter=1000,
-                                        fit_intercept=candidate.fit_intercept)
-        prob = classifier.fit(sub_kernel, binary[rows]).predict_proba(columns)[:, 1]
-        predictions.append((gain, prob))
+        if candidate.inclusion_model == 'ordinal':
+            # Cumulative logits P(Label >= k); their sum is P(Label > 1).
+            levels = np.array([bundle.labels[i] for i in fit_ids])
+            probability = np.zeros(len(eval_ids), dtype=np.float64)
+            for threshold in (2, 3, 4, 5):
+                indicator = (levels[rows] >= threshold).astype(int)
+                if indicator.sum() < 5 or indicator.sum() > len(indicator) - 5:
+                    continue
+                head = LogisticRegression(C=candidate.c, solver='newton-cg', tol=1e-6,
+                                          max_iter=1000,
+                                          fit_intercept=candidate.fit_intercept)
+                probability += head.fit(sub_kernel, indicator).predict_proba(columns)[:, 1]
+        elif candidate.inclusion_model == 'rkhs-logistic':
+            from scipy.linalg import cholesky, solve_triangular
+            # K = L L.T supplies RKHS features. Using K itself as features
+            # instead regularizes in the squared-kernel geometry.
+            regularized = np.array(sub_kernel, dtype=np.float64, copy=True)
+            # Float32 Gram/RBF blocks can be slightly indefinite at duplicate
+            # titles (measured min eigenvalue -2.44e-7); stabilize at their
+            # input precision rather than float64 machine precision.
+            jitter = 16 * np.finfo(np.float32).eps * np.diag(regularized).max()
+            regularized.flat[::len(rows) + 1] += jitter
+            fit_features = cholesky(regularized, lower=True)
+            eval_features = solve_triangular(fit_features, columns.T, lower=True).T
+            classifier = LogisticRegression(C=candidate.c, solver='newton-cg',
+                                            tol=1e-6, max_iter=1000,
+                                            fit_intercept=candidate.fit_intercept)
+            probability = classifier.fit(fit_features, binary[rows]).predict_proba(
+                eval_features)[:, 1]
+        else:
+            classifier = LogisticRegression(C=candidate.c, solver='newton-cg', tol=1e-6,
+                                            max_iter=1000,
+                                            fit_intercept=candidate.fit_intercept)
+            probability = classifier.fit(sub_kernel, binary[rows]).predict_proba(columns)[:, 1]
+        predictions.append((gain, probability))
     gain = np.mean([row[0] for row in predictions], axis=0)
     prob = np.mean([row[1] for row in predictions], axis=0)
     return ({pid: float(g) for pid, g in zip(eval_ids, gain)},

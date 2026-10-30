@@ -1,5 +1,11 @@
 # Change 10 — scientific inclusion-representation ablation
 
+> **Historical scope.** The closed protocol, fixed-head matrix and
+> "no changed-representation deployment authority" outcome below governed this
+> change only. They are not current representation locks, not a ban on further
+> model hypotheses and not competition rules. See `experiments/goal.md` for the
+> active gate and search policy.
+
 ## Status and observed baseline
 
 The explicitly authorized corrective preflight is complete. B/C/D development

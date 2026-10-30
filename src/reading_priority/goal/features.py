@@ -1,9 +1,10 @@
 """Feature blocks for goal-mode candidates.
 
 Pretrained embeddings are label-free external knowledge; they are cached with
-their source/revision and full-population fingerprints. Lexical vocabularies are
-fit on the training fold only. Unsupervised use of visible test metadata
-(transductive TF-IDF) is never enabled here to keep the leakage guard strict.
+their source/revision and full-population fingerprints. These recipes currently
+fit lexical vocabularies on training rows only. That is an inductive experiment
+default, not a competition-wide ban: any transductive recipe must document rule
+compliance and simulate its unlabeled query pool locally without pool labels.
 """
 from __future__ import annotations
 
@@ -25,6 +26,25 @@ BGE_REVISION = 'a5beb1e3e68b9ab74eb54cfd186867f64f240e1a'
 def _load_npz_ids(path):
     cached = np.load(path, allow_pickle=False)
     return [str(i) for i in cached['ids']], np.asarray(cached['vectors'], dtype=np.float32)
+
+
+def load_dense(name, ids):
+    """Any cached title embedding under ``embeddings/<name>.npz``.
+
+    The cache stores the full supplied population (3,090 ids); rows are
+    re-ordered to the requested population. A missing cache is a hard error so
+    no silent re-encoding happens inside an evaluation run.
+    """
+    path = EMBEDDINGS / f'{name}.npz'
+    if not path.exists():
+        raise FileNotFoundError(
+            f'missing {path}; encode it with runtimes/gpu/encode_titles.py')
+    cached_ids, vectors = _load_npz_ids(path)
+    where = {pid: row for row, pid in enumerate(cached_ids)}
+    missing = [pid for pid in ids if pid not in where]
+    if missing:
+        raise ValueError(f'{name}: {len(missing)} requested ids not cached')
+    return np.stack([vectors[where[pid]] for pid in ids])
 
 
 def encode_bge(ids, titles, path=None):
@@ -109,3 +129,37 @@ def cosine(fit_matrix, eval_matrix):
     fit_matrix = np.asarray(fit_matrix, dtype=np.float64)
     eval_matrix = np.asarray(eval_matrix, dtype=np.float64)
     return np.clip(eval_matrix @ fit_matrix.T, -1.0, 1.0)
+
+
+def reference_block(fit_ids, eval_ids, titles):
+    """Bibliographic-coupling TF-IDF, with reference vocabulary/IDF fit locally."""
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    path = ROOT / 'artifacts' / 'goal3' / 'references.json'
+    payload = json.loads(path.read_text(encoding='utf-8'))
+    source_titles = {row['id']: row['title'] for row in payload['queries']}
+    references = payload['references']
+    for pid in tuple(fit_ids) + tuple(eval_ids):
+        if source_titles[pid] != titles[pid]:
+            raise ValueError(f'stale reference metadata for {pid}')
+    vectorizer = TfidfVectorizer(token_pattern=r'(?u)\bW[0-9]+\b',
+                                 lowercase=False, min_df=2, norm='l2')
+    fit = vectorizer.fit_transform([' '.join(references[i]) for i in fit_ids])
+    rows = vectorizer.transform([' '.join(references[i]) for i in eval_ids])
+    return fit, rows
+
+
+def openalex_aboutness_block(fit_ids, eval_ids, titles, kind):
+    """Published aboutness confidences; vocabulary fits the training fold only."""
+    from sklearn.feature_extraction import DictVectorizer
+    from sklearn.preprocessing import normalize
+    path = ROOT / 'artifacts' / 'goal3' / 'openalex-aboutness.json'
+    payload = json.loads(path.read_text(encoding='utf-8'))
+    source_titles = {row['id']: row['title'] for row in payload['queries']}
+    for pid in tuple(fit_ids) + tuple(eval_ids):
+        if source_titles[pid] != titles[pid]:
+            raise ValueError(f'stale OpenAlex aboutness metadata for {pid}')
+    values = payload[kind]
+    vectorizer = DictVectorizer()
+    fit = vectorizer.fit_transform([values[pid] for pid in fit_ids])
+    held = vectorizer.transform([values[pid] for pid in eval_ids])
+    return normalize(fit), normalize(held)

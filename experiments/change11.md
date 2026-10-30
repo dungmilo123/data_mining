@@ -14,6 +14,12 @@ Historical sources: `experiments/change08.md`, `experiments/change09.md`, `exper
 
 # Change 11 — Validation reliability and conditional priority
 
+> **Historical scope.** The 135-fit cap, closed registry and
+> "no additional confirmation" statement below were approved for this change
+> only. They are not current attempt limits, not a closed candidate search and
+> not competition rules. See `experiments/goal.md` for the active gate and
+> search policy.
+
 ## Historical audit: observed facts and hypotheses
 
 Observed: the small Change 09/10 development advantages did not preserve the same ordering in the three reported Public values. This does not prove worse generalization: the Public population is hidden, small, and different. Hypothesis: observable validation composition could be large relative to +0.003–+0.005 gains. A second hypothesis is that positive-only conditional gain contains ordering or selection information beyond unconditional gain. Neither hypothesis is a measured Change 11 result yet.

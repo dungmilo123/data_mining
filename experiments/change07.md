@@ -1,5 +1,11 @@
 # Change 07 finalization and submission readiness
 
+> **Historical scope.** The four-tuple closed registry, the one-time
+> confirmation event and the no-promotion rules below governed this change only.
+> They are not current search limits, not a ban on retrying a hypothesis and not
+> competition rules. See `experiments/goal.md` for the active gate and search
+> policy.
+
 **Status: local finalization complete; awaiting human review. No Kaggle action.**
 The one-time confirmatory event was consumed on 2026-10-24. The sealed primary
 `semantic-krr-bge` passed the predeclared material audit; the fallback

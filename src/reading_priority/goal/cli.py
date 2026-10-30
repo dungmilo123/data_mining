@@ -4,12 +4,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 
 from . import features, finetune, policy, protocol, runner
 
-# Scored candidates. Every entry is a pre-registered hypothesis evaluated on the
-# identical fixed partitions; nothing is tuned on the evaluation folds.
+# Extensible reproduction presets, not a closed model-search space. New recipes
+# may be developed on the fixed selection splits, with adaptive-overfitting risk
+# logged; a fold's own held-out labels never fit its model or choose its policy.
 CANDIDATES = {
     'incumbent': runner.Candidate(
         'incumbent', (runner.Block('bge', 1.0, 2.0),), alpha=1.0, c=1.0,
@@ -63,6 +65,77 @@ CANDIDATES = {
     'bge-g4-noiclp': runner.Candidate(
         'bge-g4-noiclp', (runner.Block('bge', 1.0, 4.0),), alpha=1.0, c=1.0,
         drop_venues=('iclp',), notes='drop the iclp-only venue from fitting'),
+    'multi-large': runner.Candidate(
+        'multi-large', (runner.Block('bge', 1.0, 4.0), runner.Block('qwen', 1.0, 4.0),
+                        runner.Block('specter', 1.0, 4.0),
+                        runner.Block('bge-large', 1.0, 4.0),
+                        runner.Block('char', 0.5, 1.0), runner.Block('meta', 0.3, 1.0)),
+        alpha=1.0, c=1.0, notes='multi-specter plus bge-large title kernel'),
+    'multi-e5': runner.Candidate(
+        'multi-e5', (runner.Block('bge', 1.0, 4.0), runner.Block('qwen', 1.0, 4.0),
+                     runner.Block('specter', 1.0, 4.0), runner.Block('e5-large', 1.0, 4.0),
+                     runner.Block('char', 0.5, 1.0), runner.Block('meta', 0.3, 1.0)),
+        alpha=1.0, c=1.0, notes='multi-specter plus e5-large title kernel'),
+    'multi-all': runner.Candidate(
+        'multi-all', (runner.Block('bge', 1.0, 4.0), runner.Block('qwen', 1.0, 4.0),
+                      runner.Block('specter', 1.0, 4.0), runner.Block('bge-large', 1.0, 4.0),
+                      runner.Block('e5-large', 1.0, 4.0),
+                      runner.Block('char', 0.5, 1.0), runner.Block('meta', 0.3, 1.0)),
+        alpha=1.0, c=1.0, notes='all cached semantic title kernels plus lexical/metadata'),
+    'multi-specter-ord': runner.Candidate(
+        'multi-specter-ord', (runner.Block('bge', 1.0, 4.0), runner.Block('qwen', 1.0, 4.0),
+                              runner.Block('specter', 1.0, 4.0),
+                              runner.Block('char', 0.5, 1.0), runner.Block('meta', 0.3, 1.0)),
+        alpha=1.0, c=1.0, inclusion_model='ordinal',
+        notes='multi-specter kernels with cumulative-ordinal inclusion head'),
+    'multi-specter-rkhs': runner.Candidate(
+        'multi-specter-rkhs',
+        (runner.Block('bge', 1.0, 4.0), runner.Block('qwen', 1.0, 4.0),
+         runner.Block('specter', 1.0, 4.0), runner.Block('char', 0.5, 1.0),
+         runner.Block('meta', 0.3, 1.0)),
+        inclusion_model='rkhs-logistic',
+        notes='true RKHS logistic inclusion, rather than logistic on K features'),
+    'multi-specter-references': runner.Candidate(
+        'multi-specter-references',
+        (runner.Block('bge', 1.0, 4.0), runner.Block('qwen', 1.0, 4.0),
+         runner.Block('specter', 1.0, 4.0), runner.Block('char', 0.5, 1.0),
+         runner.Block('meta', 0.3, 1.0), runner.Block('references', 1.0, 4.0)),
+        notes='public reference-ID bibliographic coupling, fold-fitted TF-IDF'),
+    'multi-qwen4': runner.Candidate(
+        'multi-qwen4',
+        (runner.Block('bge', 1.0, 4.0), runner.Block('qwen4-instruct', 1.0, 4.0),
+         runner.Block('specter', 1.0, 4.0), runner.Block('char', 0.5, 1.0),
+         runner.Block('meta', 0.3, 1.0)),
+        notes='replace Qwen0.6B with local NF4 Qwen4B task-aware title embeddings'),
+    'joint-semantics': runner.Candidate(
+        'joint-semantics', (runner.Block('joint', 3.0, 4.0),
+                            runner.Block('char', 0.5, 1.0),
+                            runner.Block('meta', 0.3, 1.0)),
+        notes='joint RBF over concatenated semantic views, not additive kernels'),
+    'multi-specter-author-token': runner.Candidate(
+        'multi-specter-author-token',
+        (runner.Block('bge', 1.0, 4.0), runner.Block('qwen', 1.0, 4.0),
+         runner.Block('specter', 1.0, 4.0), runner.Block('char', 0.5, 1.0),
+         runner.Block('meta', 0.3, 1.0), runner.Block('authors', 0.3, 1.0)),
+        notes='legacy individual-name tokens, controlled author identity ablation'),
+    'multi-specter-author-person': runner.Candidate(
+        'multi-specter-author-person',
+        (runner.Block('bge', 1.0, 4.0), runner.Block('qwen', 1.0, 4.0),
+         runner.Block('specter', 1.0, 4.0), runner.Block('char', 0.5, 1.0),
+         runner.Block('meta', 0.3, 1.0), runner.Block('author-person', 0.3, 1.0)),
+        notes='complete comma-delimited person names, not shared first/last words'),
+    'multi-legacy-concepts': runner.Candidate(
+        'multi-legacy-concepts',
+        (runner.Block('bge', 1.0, 4.0), runner.Block('qwen', 1.0, 4.0),
+         runner.Block('specter', 1.0, 4.0), runner.Block('char', 0.5, 1.0),
+         runner.Block('meta', 0.3, 1.0), runner.Block('openalex-concepts', 1.0, 4.0)),
+        notes='legacy MAG-trained scientific concept confidences; no LLM Topics'),
+    'multi-topics-keywords': runner.Candidate(
+        'multi-topics-keywords',
+        (runner.Block('bge', 1.0, 4.0), runner.Block('qwen', 1.0, 4.0),
+         runner.Block('specter', 1.0, 4.0), runner.Block('char', 0.5, 1.0),
+         runner.Block('meta', 0.3, 1.0), runner.Block('openalex-topics-keywords', 1.0, 4.0)),
+        notes='user-approved published OpenAlex topic and keyword confidences'),
     'multi-a03': runner.Candidate(
         'multi-a03', (runner.Block('bge', 1.0, 4.0), runner.Block('qwen', 1.0, 4.0),
                       runner.Block('char', 0.5, 1.0), runner.Block('meta', 0.3, 1.0)),
@@ -107,11 +180,7 @@ def command_evaluate(args):
         seeds = set(int(s) for s in args.seeds.split(','))
         splits = tuple(s for s in splits if s.seed in seeds)
     candidate = CANDIDATES[args.candidate]
-    wanted = {b.name for b in candidate.blocks}
-    use = {name for name in ('bge', 'qwen', 'specter', 'specterfull') if name in wanted}
-    if 'specterfull' in use:
-        use.discard('specter')
-    bundle = runner.build_bundle(use=tuple(sorted(use)))
+    bundle = runner.build_bundle(use=runner.dense_blocks(candidate))
     chosen = _default_policy(args.policy)
     result = runner.run_candidate(candidate, bundle, splits, chosen)
     if args.save_predictions:
@@ -161,27 +230,61 @@ def command_compare(args):
     return 0
 
 
+def _goal_receipt_rows(receipt, manifest):
+    """Only complete results from the unchanged fixed validator can reach its gate."""
+    rows = receipt.get('rows')
+    if not isinstance(rows, list) or len(rows) != len(protocol.SEEDS):
+        raise ValueError('goal gate requires all 20 fixed selection partitions, not a pilot')
+    if receipt.get('protocol_digest') != manifest:
+        raise ValueError('goal receipt does not match the fixed selection manifest')
+    seeds = [row['seed'] for row in rows]
+    if len(set(seeds)) != len(seeds) or set(seeds) != set(protocol.SEEDS):
+        raise ValueError('goal receipt must contain each seed 42..61 exactly once')
+    scores = [row['score'] for row in rows]
+    if any(isinstance(value, bool) or not isinstance(value, (int, float))
+           or not math.isfinite(value) or not 0 <= value <= 1 for value in scores):
+        raise ValueError('goal receipt contains an invalid fold score')
+    mean = math.fsum(scores) / len(scores)
+    claimed = receipt.get('mean')
+    if (isinstance(claimed, bool) or not isinstance(claimed, (int, float))
+            or not math.isfinite(claimed)
+            or not math.isclose(claimed, mean, rel_tol=0, abs_tol=1e-12)):
+        raise ValueError('reported mean differs from the 20 fold scores')
+    return sorted(rows, key=lambda row: row['seed']), mean
+
+
 def command_gate(args):
     challenger = json.loads(Path(args.challenger).read_text(encoding='utf-8'))
-    payload = {'threshold': args.threshold, 'challenger_mean': challenger['mean']}
-    passed = challenger['mean'] >= args.threshold
-    if args.baseline:
-        baseline = json.loads(Path(args.baseline).read_text(encoding='utf-8'))
-        comparison = runner.paired(runner.Result(baseline['candidate'], policy.Policy(),
-                                                 baseline['rows']),
-                                   runner.Result(challenger['candidate'], policy.Policy(),
-                                                 challenger['rows']))
-        payload['comparison'] = comparison
-        passed = passed and comparison['t_ci_low'] > 0
-    payload['passed'] = bool(passed)
+    payload = {'threshold': 0.66, 'passed': False,
+               'scope': 'selection-score gate; confirmation, broader validation, '
+                        'leakage checks and reproduction remain separate'}
+    try:
+        built = protocol.ensure_splits(protocol.load_training())
+        manifest = protocol.manifest_digest(built)
+        rows, mean = _goal_receipt_rows(challenger, manifest)
+        payload.update({'challenger_mean': mean, 'repeats': len(rows),
+                        'protocol_digest': manifest})
+        if args.baseline:
+            baseline = json.loads(Path(args.baseline).read_text(encoding='utf-8'))
+            baseline_rows, _ = _goal_receipt_rows(baseline, manifest)
+            payload['comparison'] = runner.paired(
+                runner.Result(baseline['candidate'], policy.Policy(), baseline_rows),
+                runner.Result(challenger['candidate'], policy.Policy(), rows))
+            payload['comparison_scope'] = (
+                'Descriptive paired resample statistics only; overlapping splits '
+                'are not independent and these intervals do not decide the gate.')
+        payload['passed'] = mean >= 0.66
+    except (ValueError, KeyError, TypeError) as error:
+        payload['problems'] = [str(error)]
     print(json.dumps(payload, indent=1))
-    return 0 if passed else 1
+    return 0 if payload['passed'] else 1
 
 
 def command_finetune(args):
     dataset = protocol.load_training()
     built = protocol.ensure_splits(dataset, args.protocol)
-    candidate = finetune.FineTune(args.name, text=args.text, epochs=args.epochs,
+    candidate = finetune.FineTune(args.name, model=args.model, revision=args.revision,
+                                  text=args.text, epochs=args.epochs,
                                   lr=args.lr, batch_size=args.batch_size,
                                   max_length=args.max_length, freeze_layers=args.freeze,
                                   dropout=args.dropout, label_smoothing=args.smoothing,
@@ -237,11 +340,7 @@ def command_nested_blend(args):
     dataset = protocol.load_training()
     splits = protocol.ensure_splits(dataset, args.protocol)
     candidate = CANDIDATES[args.candidate]
-    wanted = {b.name for b in candidate.blocks}
-    use = {name for name in ('bge', 'qwen', 'specter', 'specterfull') if name in wanted}
-    if 'specterfull' in use:
-        use.discard('specter')
-    bundle = runner.build_bundle(use=tuple(sorted(use)))
+    bundle = runner.build_bundle(use=runner.dense_blocks(candidate))
     payload = json.loads(Path(args.predictions).read_text(encoding='utf-8'))
     grid = [(w, policy.Policy(blend=b, fraction=f))
             for w in (0.0, 0.25, 0.5, 0.75)
@@ -294,11 +393,7 @@ def command_evaluate_nested(args):
     dataset = protocol.load_training()
     splits = protocol.ensure_splits(dataset)
     candidate = CANDIDATES[args.candidate]
-    wanted = {b.name for b in candidate.blocks}
-    use = {name for name in ('bge', 'qwen', 'specter', 'specterfull') if name in wanted}
-    if 'specterfull' in use:
-        use.discard('specter')
-    bundle = runner.build_bundle(use=tuple(sorted(use)))
+    bundle = runner.build_bundle(use=runner.dense_blocks(candidate))
     grid = finetune.policy_grid()
     rows, picked = [], []
     for split in splits:
@@ -358,11 +453,7 @@ def command_blend_predictions(args):
     dataset = protocol.load_training()
     splits = protocol.ensure_splits(dataset, args.protocol)
     candidate = CANDIDATES[args.candidate]
-    wanted = {b.name for b in candidate.blocks}
-    use = {name for name in ('bge', 'qwen', 'specter', 'specterfull') if name in wanted}
-    if 'specterfull' in use:
-        use.discard('specter')
-    bundle = runner.build_bundle(use=tuple(sorted(use)))
+    bundle = runner.build_bundle(use=runner.dense_blocks(candidate))
     payload = json.loads(Path(args.predictions).read_text(encoding='utf-8'))
     weight = args.weight
     rows = []
@@ -411,8 +502,7 @@ def command_write_submission(args):
         source = f'finetune:{args.finetune}:e{args.epoch}'
     if args.candidate:
         candidate = CANDIDATES[args.candidate]
-        bundle = runner.build_bundle(use=tuple(sorted({b.name for b in candidate.blocks}
-                                                      & {'bge', 'qwen', 'specter'})),
+        bundle = runner.build_bundle(use=runner.dense_blocks(candidate),
                                      include_test=True)
         _, frozen_gain, frozen_prob = runner.deploy(candidate, bundle, test_ids, chosen)
         source = f'{source}+candidate:{candidate.name}' if source else f'candidate:{candidate.name}'
@@ -497,14 +587,15 @@ def main(argv=None):
     compare.add_argument('--out')
     compare.set_defaults(func=command_compare)
 
-    gate = sub.add_parser('gate', help='acceptance gate: mean and paired interval')
+    gate = sub.add_parser('gate', help='fixed 20-split mean >=0.66; paired statistics descriptive')
     gate.add_argument('--baseline')
     gate.add_argument('--challenger', required=True)
-    gate.add_argument('--threshold', type=float, default=0.66)
     gate.set_defaults(func=command_gate)
 
     tune = sub.add_parser('finetune', help='supervised encoder fine-tuning (GPU runtime)')
     tune.add_argument('--name', required=True)
+    tune.add_argument('--model', default=features.BGE_MODEL)
+    tune.add_argument('--revision', default=features.BGE_REVISION)
     tune.add_argument('--text', default='title', choices=['title', 'title-abstract'])
     tune.add_argument('--epochs', type=int, default=6)
     tune.add_argument('--lr', type=float, default=3e-5)

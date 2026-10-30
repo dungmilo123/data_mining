@@ -1,6 +1,9 @@
 """Feature-block contracts for the goal pipeline."""
 import unittest
 
+import numpy as np
+from pathlib import Path
+
 from reading_priority import data
 from reading_priority.goal import features, protocol
 
@@ -52,6 +55,61 @@ class SpecterInputTests(unittest.TestCase):
         self.assertEqual(len(ids), 3090)
         self.assertEqual(vectors.shape, (3090, 1024))
         self.assertEqual(len(set(ids)), 3090)
+
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+class DenseCacheTests(unittest.TestCase):
+    """Any named title-embedding cache must realign rows to the request."""
+
+    def _write(self, directory, ids, vectors):
+        path = Path(directory) / 'toy.npz'
+        np.savez(path, ids=np.array(ids), vectors=np.asarray(vectors, dtype=np.float32))
+        return path
+
+    def test_rows_are_reordered_to_requested_ids(self):
+        import tempfile
+        from unittest import mock
+        vectors = np.arange(12, dtype=np.float32).reshape(3, 4)
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write(tmp, ['a', 'b', 'c'], vectors)
+            with mock.patch.object(features, 'EMBEDDINGS', Path(tmp)):
+                got = features.load_dense('toy', ['c', 'a'])
+        self.assertTrue(np.array_equal(got, vectors[[2, 0]]))
+
+    def test_missing_cache_is_a_hard_error(self):
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(features, 'EMBEDDINGS', Path(tmp)):
+                with self.assertRaises(FileNotFoundError):
+                    features.load_dense('absent', ['a'])
+
+    def test_unknown_requested_id_is_a_hard_error(self):
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write(tmp, ['a', 'b'], np.eye(2))
+            with mock.patch.object(features, 'EMBEDDINGS', Path(tmp)):
+                with self.assertRaises(ValueError):
+                    features.load_dense('toy', ['a', 'z'])
+
+
+class DenseBlockSelectionTests(unittest.TestCase):
+    def test_specterfull_supersedes_specter(self):
+        from reading_priority.goal import runner
+        candidate = runner.Candidate('x', (runner.Block('specter'),
+                                           runner.Block('specterfull'),
+                                           runner.Block('char')))
+        self.assertEqual(runner.dense_blocks(candidate), ('specterfull',))
+
+    def test_non_dense_blocks_are_ignored(self):
+        from reading_priority.goal import runner
+        candidate = runner.Candidate('x', (runner.Block('char'), runner.Block('meta'),
+                                           runner.Block('authors')))
+        self.assertEqual(runner.dense_blocks(candidate), ())
 
 
 if __name__ == '__main__':

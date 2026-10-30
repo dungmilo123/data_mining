@@ -1,5 +1,10 @@
 # Change 06 — Limited Phase 4 enriched-reading pilot
 
+> Historical run record: the model-family limits and stop decision below apply
+> to this limited pilot only. They do not prohibit new architectures, encoders,
+> abstract/author hypotheses or controlled ablations under the current policy in
+> `AGENTS.md` and `experiments/goal.md`.
+
 **Status: completed exploratory pilot, awaiting review. Outcome: negative.**
 The frozen `main-v5` snapshot was used without reacquisition or modification.
 Title+abstract BGE and title+abstract TF-IDF+Ridge both degraded the fixed-policy

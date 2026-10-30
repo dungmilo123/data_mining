@@ -1,19 +1,91 @@
 # Goal-mode offline search (Change 12 candidate)
 
-Status: **in progress**. Private leaderboard performance is unobservable; every
-acceptance decision in this file is based on the fixed offline protocol below.
+Status: **search active; 0.66 offline gate not met**. Private leaderboard
+performance is unobservable; every acceptance decision in this file is based on
+the unchanged offline protocol below. The original goal run's caps, policy and
+candidate registry are historical records, not current search limits.
 
-## Gate
+## Gate (current user requirement)
 
-- Mean offline score across 20 fixed 298-paper test-like holdouts **>= 0.66**.
-- Paired comparison against the reproduced incumbent on the identical splits:
-  **95% interval lower bound > 0**.
+- Mean offline score across the same 20 fixed 298-paper test-like holdouts
+  **>= 0.66**.
 - Metric reference tests and the split/leakage guards must pass.
+- The metric, split manifest and 0.66 threshold are not changed by widening the
+  model search; only constraints on candidate design are relaxed.
+- The original run additionally predeclared a paired 95% interval lower bound
+  > 0 against the reproduced incumbent on identical splits. That interval is
+  descriptive for overlapping resamples, not proof of independent significance,
+  and it is not part of the current gate or a substitute for the 0.66 mean. Do
+  not lower or recalibrate the gate from Public feedback.
+- The executable `scripts/goal.py gate` checks all 20 unique fixed seeds, the
+  selection manifest and consistency of the reported mean with fold scores.
+  It has no threshold-override option. Optional baseline intervals are
+  descriptive only; confirmation, broader validation and reproduction remain
+  separate completion evidence.
 
-Attempt cap: **25 scored variants** (bug fixes and infrastructure are not
-counted). No Kaggle interaction, no test-set labels, no leaderboard feedback.
+Historical attempt cap: the original run counted at most 25 scored variants.
+That cap belonged to that run; it is **not** a current search limit. Current
+practice is attempt logging plus adaptive-overfit disclosure (below).
 
-## Fixed protocol
+No Kaggle interaction, no test-set labels, no leaderboard feedback, no hidden
+ratings, no Public/Private membership recovery, no manual test answers and no
+solution exchange.
+
+## Source hierarchy and unresolved official wording
+
+Three kinds of statements are deliberately kept separate:
+
+1. **Competition provisions as recorded in this repository.** `README.md` and
+   `AGENTS.md` are the intended saved sources. `experiments/change01.md:3-5`
+   records that the live competition page was not independently verified.
+   Completeness and current live wording of the saved sources are unverified.
+2. **Current user requirements** — exact metric, original data, grouped splits,
+   provenance, no hidden-label recovery, no external LLM rating/prediction
+   pipeline, resource caps, no automatic Kaggle upload.
+3. **Historical experiment choices** — fixed policy, inductive preprocessing,
+   closed registries, attempt caps. These describe what earlier runs did; they
+   are evidence and defaults, not universal competition law or current search
+   bans.
+
+Current data-source constraint: no external LLM rating, pseudo-label or
+prediction pipeline. Explicit exception: published OpenAlex Topics/Keywords
+metadata may be used; local pretrained embedding/fine-tuning is not external LLM
+prediction. Current resource constraint: one heavy job at a time under a finite
+systemd cgroup (`MemoryMax=6G`, no swap, `CPUQuota=200%`, `TasksMax=32`) and the
+GPU cap.
+
+Transductive/unsupervised use of visible test metadata is permitted by the
+current user only where official rules do not prohibit it; any such simulation
+must declare its query pool locally and must not use pool labels. Because the
+full official wording is unverified here, this file neither asserts permission
+nor prohibition and does not infer approval from silence. The existing
+inductive implementation remains the current default, not a proven universal
+requirement.
+
+## Attempt accounting and adaptive risk
+
+- Log every observed score with candidate, protocol, split/seed set and result.
+  Distinguish infrastructure/correctness smokes from model-selection attempts;
+  scored smokes are exposure, not independent candidate evidence.
+- Artifact-backed ledger: `artifacts/goal3/attempt-ledger.json` records 20
+  distinct renewed-search fixed-20 configurations plus 23 pilot/smoke configurations,
+  each with its artifact, candidate, fold count and mean. These are **minimum
+  configuration counts**, not lifetime command counts or statistically
+  independent trials: control/export-only replays, infrastructure smokes,
+  failed runs and citation/ID diagnostics are additional exposure not fully
+  counted. Historical logs separately record 24 first-round and 12 round-2
+  variants; do not sum those as unique families or independent trials.
+- Selection20 is also a development surface: it may be used to develop and tune
+  model hypotheses, but each additional look increases selection exposure.
+  Report cumulative attempts and any adaptive choices, and treat reported
+  selection means as optimistic when many configurations were compared.
+- Small pilots may screen hypotheses; they are not gate evidence.
+- Freeze the final candidate before confirmation, then report confirmation and
+  broader venue generalization separately.
+- Overlapping resamples are not independent observations; paired intervals are
+  descriptive, not significance proofs. No attempt cap applies.
+
+## Evaluation protocol (unchanged)
 
 - Population: the 2,494 labelled training papers. Each split holds out 298 rows
   with the observable test venue mix (`cav 109, lics 94, kr 76, lpnmr 19`), no
@@ -24,15 +96,21 @@ counted). No Kaggle interaction, no test-set labels, no leaderboard feedback.
 - Metric: `src/reading_priority/metric.py`, verified against an independent
   reference by `scripts/foundation.py verify-evaluator` (1,000 cases) and by
   `tests/test_goal_metric_references.py` (hand fixtures + 300 randomized cases).
-- Policy (fixed for every candidate, never tuned on the evaluation folds):
-  `score = 0.75*clip(gain,0,1) + 0.25*P(Label>1)`, keep the top 70%, order by
-  predicted gain descending with lexical id ties, priorities `m..1`, excluded
-  rows zero.
-- Leakage guard: targets come only from `split.fit`; pretrained embeddings are
-  label-free and cached with source/revision/checksum; TF-IDF vocabularies are
-  fit on `split.fit` only.
+- Control policy for paired ablation: `score = 0.75*clip(gain,0,1) +
+  0.25*P(Label>1)`, keep the top 70%, order by predicted gain descending with
+  lexical id ties, priorities `m..1`, excluded rows zero. This is the
+  historical control recipe, not a mandate. Candidates may learn thresholds,
+  selection fraction or ordering on inner validation rows and carry that policy
+  as part of the candidate; learning a policy on the 20 evaluation folds is
+  leakage.
+- Leakage guard: targets come only from `split.fit`; no held-out label may
+  inform any model, feature, epoch or threshold choice for its own fold;
+  pretrained embeddings are label-free and cached with
+  source/revision/checksum. Inductive-control TF-IDF fits `split.fit` only;
+  transductive alternatives must satisfy the conditional rule/query-pool
+  requirements above. Normalized-title groups never span fit and evaluation.
 
-## Headroom (why prediction quality, not policy, is the lever)
+## Headroom (original counterfactual; corrected by round 2)
 
 Measured on all 20 splits with the incumbent ranking:
 
@@ -43,8 +121,12 @@ Measured on all 20 splits with the incumbent ranking:
 | Best threshold along the model order (oracle selection) | 0.6145 |
 | Oracle selection and ordering (nondeployable) | 0.7516 |
 
-Selection-policy tuning can add at most ~0.009 and ordering ~0.023; the gap to
-the oracle is dominated by ranking quality.
+The original run read this as "selection-policy tuning can add at most ~0.009
+and ordering ~0.023, so ranking quality is binding". Round 2 corrected the
+counterfactual: those bounds are ordering-on-a-fixed-mask; a perfect inclusion
+mask with the current ordering adds much more (~0.114). Inclusion-mask quality,
+not ordering alone, is the larger lever. Both decompositions are descriptive for
+the historical model and neither is a ceiling on new representations or heads.
 
 ## Reproduce
 
@@ -66,7 +148,7 @@ uv sync --project runtimes/specter2
 uv run --frozen python scripts/goal.py encode-specter --kind title
 uv run --frozen python scripts/goal.py finetune --name ft-title --epochs 6
 uv run --frozen python scripts/goal.py score-predictions --predictions artifacts/goal/predictions/ft-title.json
-# confirmation on never-used partitions, with the frozen recipe
+# confirmation on partitions frozen before the historical deployment (since viewed)
 uv run --frozen python scripts/goal.py finetune --name ft-title --epochs 6 --protocol confirmation
 uv run --frozen python scripts/goal.py blend-predictions --predictions artifacts/goal/predictions/ft-title-confirmation.json --finetune ft-title --candidate multi-specter --weight 0.75 --epoch 4 --policy blend=0.75,fraction=0.66 --protocol confirmation
 uv run --frozen python scripts/goal.py evaluate --candidate incumbent --protocol confirmation
@@ -77,11 +159,14 @@ uv run --frozen python scripts/goal.py validate-submission --csv artifacts/goal/
 uv run --frozen python scripts/goal.py gate --baseline artifacts/goal/runs/incumbent.json --challenger artifacts/goal/runs/nested-blend-ft-title-multispecter.json
 ```
 
-## Variant log
+## Variant log (historical, original run)
 
-Every row is scored on the identical 20 fixed partitions with the frozen
-baseline policy unless stated. Delta is the paired mean difference against the
-incumbent reproduction.
+Every row was scored on the identical 20 fixed partitions with the historical
+control policy unless stated. Delta is the paired mean difference against the
+incumbent reproduction. The list is the original run's 25-slot ledger; it is not
+a closed candidate registry and not a retry ban. "CI low" values in the note
+column are that run's paired bootstrap/t interval lower bounds; they are
+descriptive for overlapping resamples, not proof of independent significance.
 
 | # | Variant | Mean | Delta vs incumbent | Note |
 |---:|---|---:|---:|---|
@@ -111,26 +196,28 @@ incumbent reproduction.
 | 23 | nested blend (ft-title-lr2 + multi-specter) | 0.61863 | +0.01515 | below #16 |
 | 24 | `gbm-multi` (histogram GBM on PCA-32 views) | 0.60441 | +0.00093 | worse than kernel ridge |
 
-Observations:
+Observations (historical, tested families only):
 
-- Semantic-kernel ensembling is the only frozen-feature change that moves the
-  score materially; single-representation swaps stay within 0.004.
-- The GBM-free, kernel-ridge design is already near its ceiling: bagging and an
-  epsilon-insensitive head both lose.
-- Supervised fine-tuning does not beat frozen kernels on its own, but its errors
-  are decorrelated enough that a nested blend gains ~0.006 over the best frozen
-  kernel.
-- Nested selection consistently prefers a smaller selection fraction (0.66) and
-  a fine-tune weight of 0.75, raising Q at some cost in R.
-- Twenty-four of the twenty-five permitted scored variants were used; the
-  remaining slot is deliberately unspent because the last three variants moved
-  by less than their own uncertainty and the confirmed recipe was already
-  frozen. Variants 21-24 confirm the plateau: policy tuning of the frozen kernel
-  recovers part of the blend gain, and both a lower learning rate and a
-  gradient-boosted head are worse than the frozen 3e-5 kernel-ridge blend.
-- Abstracts do not add offline value: neither as a SPECTER2 block nor as
-  fine-tuning text. Only 47% of supplied papers have a usable abstract and the
-  title already carries most of the signal.
+- Semantic-kernel ensembling was the only frozen-feature change in this ledger
+  that moved the score materially; single-representation swaps stayed within
+  0.004.
+- Within the tested kernel-ridge design, bagging and an epsilon-insensitive
+  head both lost. This is evidence about those heads, not proof that the design
+  family is globally exhausted.
+- Supervised fine-tuning did not beat frozen kernels on its own, but its errors
+  were decorrelated enough that a nested blend gained ~0.006 over the best
+  frozen kernel.
+- Nested selection in this run preferred a smaller selection fraction (0.66) and
+  a fine-tune weight of 0.75, raising Q at some cost in R. Those are historical
+  inner choices, not required policy values.
+- The original run scored twenty-four of its twenty-five permitted variants;
+  the last slot was left unspent because the final three moves were smaller
+  than their own uncertainty and the recipe was already frozen. That cap is
+  historical.
+- In the tested configurations, abstracts did not add offline value: neither as
+  a SPECTER2 block nor as fine-tuning text. Only 47% of supplied papers have a
+  usable abstract and the title already carried most of the signal. This is
+  evidence, not a prohibition on new abstract-based representations.
 
 ### Frozen deployment recipe (fixed before confirmation)
 
@@ -144,10 +231,14 @@ Observations:
   inclusion score (modal nested choice, 16/20 folds).
 - Policy: `0.75*clip(gain) + 0.25*P(>1)`, keep the top 66%, rank by gain.
 
-## Confirmation on fresh partitions (seeds 62-81)
+## Historical confirmation on partitions seeds 62-81
 
-The deployment recipe was frozen before this run; the confirmation splits were
-never used for any model, threshold, epoch or policy decision.
+The deployment recipe was frozen before this historical run; these partitions
+were not used for that deployment's model, threshold, epoch or policy choices.
+They have since been viewed, and they are drawn from the same 2,494-paper
+population, so they are neither label-disjoint nor independent evidence for a
+new search. A new final candidate must be frozen before any confirmation run and
+reported together with broader venue generalization.
 
 | Run | Mean | Q | R | Selected |
 |---|---:|---:|---:|---:|
@@ -155,25 +246,28 @@ never used for any model, threshold, epoch or policy decision.
 | Frozen final recipe (0.75 fine-tuned + 0.25 frozen) | 0.63390 | 0.51085 | 0.83597 | 66.0% |
 
 Paired difference: **+0.01802**, t interval **[+0.01549, +0.02054]**, bootstrap
-interval `[+0.01554, +0.02050]`, 20/20 wins, worst fold `+0.00582`. The selection
-mean (0.61952) and the confirmation mean (0.63390) differ because the split
-draws differ in difficulty (the incumbent is also 0.0124 higher there); the
-paired delta is stable across both partition sets.
+interval `[+0.01554, +0.02050]`, 20/20 wins, worst fold `+0.00582`. These
+intervals are descriptive for overlapping resamples, not proof of independent
+significance. The selection mean (0.61952) and the confirmation mean (0.63390)
+differ because the split draws differ in difficulty (the incumbent is also
+0.0124 higher there).
 
 **Gate status: not met.** The best offline mean is 0.63390 on confirmation and
-0.61952 on selection, below the 0.66 threshold. Oracle bounds (oracle selection
-and ordering mean 0.7516) show the remaining gap is ranking quality, not policy:
-even oracle ordering on the incumbent mask adds only 0.023 and oracle selection
-along the incumbent order only 0.009.
+0.61952 on selection at the time of this run; later measurements reached
+0.62164 on selection (see `goal-lessons.md`), still below the 0.66 threshold.
+Oracle bounds (oracle selection and ordering mean 0.7516) show policy alone does
+not explain the gap; round 2's mask decomposition identifies inclusion-mask
+quality as the larger lever.
 
 ## Reported leaderboard outcome
 
 The deployed CSV scored **0.66989** on Kaggle (user-reported, Public, recorded
-2026-10-28), versus 0.66303 for the sealed Change 07 incumbent. This is external
-feedback after the recipe was frozen: it was not used to change any model,
-threshold, epoch or partition. It also calibrates the protocol: the confirmation
-mean (0.63390) under-states the reported Public score by ~0.036, so the offline
-gate was set ~0.036 too high in absolute leaderboard units.
+2026-10-28), versus 0.66303 for the sealed Change 07 incumbent. This is a single
+external observation after the recipe was frozen; it was not used to change any
+model, threshold, epoch or partition, and it is not a calibration measurement.
+The gap to the offline confirmation mean (0.63390) is one difference between
+different populations, not a stable offline/Public offset. It neither lowers the
+0.66 gate nor predicts Private performance.
 
 ## Deployed submission
 
@@ -205,6 +299,16 @@ From there:
 - Private performance is unknown; the offline protocol is a proxy, not the
   leaderboard metric.
 - The 20 partitions overlap (they are repeated resamples of one 2,494-row
-  population); they are not independent observations.
+  population); they are not independent observations, and neither are the
+  seeds 62-81 partitions.
+- The single reported Public score (0.66989) is one external observation, not a
+  stable offline/Public calibration offset.
+- The complete official competition wording is not available in this
+  repository; `experiments/change01.md:3-5` records that the live page was not
+  independently verified. Transductive/unsupervised test-metadata use is
+  therefore unresolved here: neither asserted nor prohibited.
 - Historical reported scores (`~0.595` offline classical, `0.65882` Public) are
   external benchmarks only.
+- Current search state and measured follow-up candidates are logged in
+  `experiments/goal-lessons.md`; no follow-up candidate has met the gate and the
+  deployed CSV is unchanged.

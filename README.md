@@ -2,13 +2,63 @@
 
 HCMUT **Data Mining (CO3029)** course assignment. Given **2,494 papers rated 1–5 by one researcher**, predict reading priorities for **596 unrated papers**. A higher score means the researcher should read that paper sooner; this is about **personal reading interest**, not an objective measure of scientific quality.
 
-> **Project status: Change 11 implemented and accepted — retain the BGE/KRR incumbent.** Label-blind test-aware validation and the bounded conditional-KRR experiment are complete. Ordering-only, selection-only and combined challengers all lose on the primary comparison; none qualifies. The accepted run is `artifacts/change11/main-v3/`, with byte-identical clean replay of 170 scientific artifacts and the report, **584 tests (one skip)**, and preservation of all 25,395 historical files plus earlier Change 11 attempts. Change 11 produced **no CSV or Kaggle action**. The selected Change 07 incumbent remains unchanged at SHA-256 `85c26d8b81992e00cd1c1d068774655a735cdd1de3a56b75a15d257814e56dec` (user-reported Public `0.66303`). Private performance is unknown. See [Change 11 evidence and commands](#implemented-change-11-validation-reliability-and-conditional-priority).
+> **Project status (2026-10-30): renewed offline search is active; no candidate has met the fixed offline gate.** Change 11's retain decision is a completed historical milestone, not the current state. The fixed goal remains a **mean >= 0.66 over the 20 fixed selection splits** (seeds 42–61, digest `b72343ca…`). The deployed blend measured `0.61952` on selection and `0.63390` on confirmation; later candidates have not qualified. The prior goal round wrote its best local candidate despite the unmet gate. The deployed goal CSV (local; no automatic upload) from that round remains `artifacts/goal/submission.csv` — **596 rows, 393 positive priorities**, SHA-256 `8e2d80024f60545d30e40c20582b2ead83348f9be07e92a491af90da9e8ad118`. The older sealed Change 07 CSV (`85c26d8b…`, 418 selected, user-reported Public `0.66303`) is retained as history, not the current deployment. The goal CSV's user-reported Public `0.66989` is external post-freeze feedback only, not a gate. Private performance is unknown; no automatic Kaggle upload occurs. See [Current policy and source status](#current-policy-and-source-status).
+
+## Current policy and source status
+
+This section is authoritative for current work. The Change 01–11 sections and the completed parts of the goal-mode records below are historical: their approval gates, sealed/closed registries, caps, fixed policies and stop conditions were **run-specific**, not project-wide law. The active renewed search is current work.
+
+### Sources and verification status
+
+- The intended saved sources are this README and `AGENTS.md` (user clarification). The detailed Evaluation transcription in `AGENTS.md` ("Exact metric") and this README ("Exact evaluation") is the metric authority used by the implementation and tests. The recorded Rules/Overview text is in "Competition objective" and "Course deliverables and integrity".
+- The live competition page has **not been independently verified** (`experiments/change01.md:3-5`). The saved Overview/Rules wording includes stale 60/40 and title-similarity-coverage references that conflict with the Evaluation transcription. Do not claim a separately verified official page and do not invent rules.
+- Where full official wording is unclear — notably the complete/live clause and transductive use of visible test metadata — the status is **unverified**: neither permission nor prohibition is asserted. Silence in the saved sources is not official approval.
+
+### Competition provisions as recorded (unverified against the live page)
+
+- One `id,priority` CSV with all and only the 596 test IDs (no duplicates), finite nonnegative priorities; zero excludes; positive values define selection and order only.
+- Hidden Public/Private splits of 298 each; the exact per-split metric is the Q/R harmonic mean below. Private rank determines the course ranking grade.
+- The saved sources record a requirement for at least one substantive course technique; public external data, pretrained models and third-party code may be used with clear sourcing.
+- The saved sources record these as forbidden: hidden labels, Public/Private membership recovery, manual test answer keys, leaderboard feedback used to infer labels, and solution/submission exchange. The saved README also records: "Disclose unsupervised use of visible test metadata" (see "Course deliverables and integrity").
+
+### Current user requirements (authoritative)
+
+- No hidden ratings, Public/Private recovery, leaderboard label inference, manual test answers, or solution exchange.
+- No held-out label may inform any model, feature, epoch or threshold choice for its own fold.
+- Preserve normalized-title grouping, the exact metric and immutable original data. Submissions contain exactly the 596 test IDs once each, with finite nonnegative **priorities** and unique positive values; IDs remain strings. Record provenance, license, revision, checksum, seed and commands; never upload automatically.
+- Run one heavy job at a time under the systemd cgroup guard: `MemoryMax=6G`, `MemorySwapMax=0`, `CPUQuota=200%`, `TasksMax=32`, finite `RuntimeMaxSec`, `TimeoutStopSec=5`, and GPU memory fraction at most `0.6`.
+- No external LLM rating inference, pseudo-label generation or prediction pipeline. Explicit exception: published **OpenAlex Topics/Keywords metadata** may be used as metadata.
+
+### Transductive use (conditional; official wording unresolved)
+
+- The saved README records a disclosure requirement for unsupervised use of visible test metadata; the `AGENTS.md` fold-local preprocessing rule is a **prior/user inductive policy**, not a proven competition ban.
+- Current user permission is conditional: transductive/unsupervised use of visible test metadata is allowed **only if the official rules do not prohibit it**. It requires a declared local query-pool simulation and must use no pool labels. Do not infer official approval from silence; the complete/live clause remains unverified.
+- The existing fold-local inductive implementation may remain the current default. It is not universal law; a transductive experiment is allowed only under the declared condition above.
+
+### Search freedom and evaluation discipline
+
+- No architecture, encoder, loss, head, ensemble or policy is locked. Historical failures (author/abstract negatives, plateaus) are evidence only; a new hypothesis with a controlled ablation may retry them. Historical attempt caps and "closed" registries are **not** current search limits.
+- Inner validation may learn thresholds, selection fraction and order. Top-66% and top-70% are old control recipes, not required policies. Small pilots are allowed but do not prove the goal.
+- The fixed goal is unchanged: mean **>= 0.66** over exactly the 20 fixed selection splits, seeds 42–61, digest `b72343caae17201b465c01c23cb08d40080a8dc7d364526ca533fc12a02b281a`; candidates are also compared pairwise against the reproduced incumbent on identical splits. The metric and splits are unchanged.
+- Selection-20 may develop and tune model hypotheses with attempt logging and explicit adaptive-overfit disclosure: record every scored variant, its hypothesis and outcome, and disclose when choosing among many attempts makes the reported result optimistic. Bug fixes and infrastructure work are not scored attempts. The current search log is `experiments/goal-lessons.md`.
+- `python scripts/goal.py gate --challenger RUN.json [--baseline BASELINE.json]`
+  accepts only complete receipts with each fixed seed exactly once, the current
+  selection manifest and a mean consistent with the 20 fold scores. The target
+  is fixed at 0.66 (`--threshold` is no longer a goal-gate option); optional
+  paired intervals are descriptive only. Passing that score gate does not replace
+  confirmation, broader validation, leakage checks or reproduction.
+- Freeze the final candidate before confirmation and broader venue-generalization checks; record the confirmation protocol before viewing its results. Historical confirmation used seeds 62–81 (digest `c4fe5c92…`), whose labels have since been viewed: these are not disjoint paper populations, untouched labels or independent observations, and those seed numbers are not a current confirmation lock. Do not calibrate the gate with Public feedback.
+
+### Historical experiment choices
+
+- The completed Changes 01–11 and the completed goal-round records used run-specific publication/approval gates, sealed/closed configs, caps (for example 25 scored variants in a goal round and 135 predictive fits in Change 11), fixed policies (top 66%/70%, blend 0.75, KRR alpha/gamma) and stop-for-review states. These govern only the run that recorded them; the fixed 0.66 goal gate is separate and remains current.
+- "Authorized" runs and CSV identities in Changes 07–10 are historical evidence. The current deployed goal CSV (local; no automatic upload) is the `8e2d800…` submission above; the Change 07 `85c26d8b…` CSV is retained as history. Change 11's accepted run remains `artifacts/change11/main-v3/`; its retain-incumbent decision applied to its candidate set at that time and was later followed by the goal-mode deployment. It is not a current lock.
 
 ## Competition objective
 
 Submit exactly one nonnegative, finite `priority` per test `id`. `priority=0` excludes a paper; positive priorities determine reading order. The test set is split into fixed hidden **Public (298)** and **Private (298)** subsets, scored independently. **Private leaderboard rank** determines the course ranking grade.
 
-The detailed **Evaluation** page defines the exact score. The Overview and Rules also contain stale references to a 60/40 combination and title-similarity coverage; those contradict the Evaluation page. We follow the precise formulas below and will document any official clarification.
+The saved detailed **Evaluation** transcription defines the exact score used here. The live competition page has **not been independently verified** (`experiments/change01.md:3-5`); the saved Overview/Rules wording contains stale references to a 60/40 combination and title-similarity coverage that contradict that transcription. We follow the precise formulas below and record the unverified status rather than claiming an official clarification.
 
 ### Exact evaluation
 
@@ -81,9 +131,9 @@ The course requires a substantive technique from **classification, regression, c
 
 ### Phase A — Reliable foundations
 
-- Canonical scorer reproducing the detailed Evaluation page, tested against a simple independent reference.
+- Canonical scorer reproducing the saved detailed Evaluation transcription, tested against a simple independent reference.
 - Deterministic preprocessing and submission validation.
-- Shared splits: group repeated normalized titles; fit preprocessing inside each training fold; model the visible test venue distribution with 298-paper evaluation samples, plus broad generalization checks.
+- Shared splits: group repeated normalized titles; for the current inductive default, fit preprocessing inside each training fold (transductive use is conditional; see [Current policy and source status](#current-policy-and-source-status)); model the visible test venue distribution with 298-paper evaluation samples, plus broad generalization checks.
 - Track both `Q` and `R`, selection count, metric variability, and errors. Tune on development data and assess on separate folds/holdout.
 
 ### Phase B — Classical baselines
@@ -140,7 +190,7 @@ Current layout:
 ├── reproduction/               # authorized clean replay wrapper with asset-copy handling
 ├── src/reading_priority/      # data/scorer/splits, models/caches, selection, inclusion/representation heads, validation_reliability, conditional_priority, reports
 ├── tests/                     # foundation/classical/semantic/enriched/finalization, content identity, invalidation, replay, reporting, inclusion-head and CLI
-├── experiments/               # closed configs, inclusion/representation authorization and measured change01–11.md
+├── experiments/               # per-run configs, inclusion/representation authorization and measured change01–11.md
 ├── artifacts/change01/        # data report, split manifest, baseline JSON
 ├── artifacts/change02/        # inner splits, cached predictions, comparison, recommendation, decomposition, global oracle, errors
 ├── artifacts/change03/        # preserved pre-fix semantic outputs and blocker evidence
@@ -170,7 +220,7 @@ uv sync --frozen
 uv run --frozen python scripts/prepare_data.py --check
 ```
 
-Implemented commands appear below. Change 07 final selection, one-time confirmation and local submission generation are implemented and accepted; no Kaggle upload occurred. Dependency/model pins, seeds, hardware/runtime, provenance and input/artifact hashes are recorded for the verified experiments. The uncommitted Change 03 source snapshot is identified by its production source fingerprint; no final CSV or new commit is implied.
+Implemented commands appear below as per-change receipts; they are not a current search mandate. Change 07 final selection, one-time confirmation and local submission generation are implemented and accepted; no Kaggle upload occurred. Dependency/model pins, seeds, hardware/runtime, provenance and input/artifact hashes are recorded for the verified experiments. The uncommitted Change 03 source snapshot is identified by its production source fingerprint; no final CSV or new commit is implied.
 
 ## Submission format
 
@@ -194,9 +244,11 @@ id,priority
 2. GitHub repository with reproducible source, README, environment, commands, data provenance, seeds, artifacts and relevant hardware/runtime details.
 3. Report with team members and contributions, team name, repo URL, final commit hash and submission identifiers. Required narrative: **domain → data → insights → hypotheses/design → implementation → evaluation/error analysis/fairness → conclusions**.
 
-Course grade: **60% leaderboard ranking grade (from Private rank bands) + 40% report grade**; it is not the raw Kaggle metric multiplied by ten. The report rubric prioritizes justified insights, reproducibility, and fair comparisons. Read the full Rules page for deadlines and integrity requirements.
+Course grade: **60% leaderboard ranking grade (from Private rank bands) + 40% report grade**; it is not the raw Kaggle metric multiplied by ten. The report rubric prioritizes justified insights, reproducibility, and fair comparisons. Read the full Rules page for deadlines and integrity requirements; this repository has not independently verified it.
 
 Public external data, pretrained models, and third-party code may be used with clear sourcing. **Forbidden:** acquiring hidden labels, reconstructing Public/Private membership, hand-labeling the test answer key, exploiting leaderboard feedback to infer hidden labels, or exchanging another team's solution/submission. Disclose unsupervised use of visible test metadata; avoid leakage and leaderboard overfitting.
+
+These are competition provisions as recorded in the saved sources, not independently verified against a live page (see [Current policy and source status](#current-policy-and-source-status)). The disclosure sentence is not a blanket ban on transductive use: transductive/unsupervised use of visible test metadata is conditionally permitted under the current user policy above, with a declared local query-pool simulation and no pool labels.
 
 ## Results
 
@@ -228,9 +280,9 @@ Public external data, pretrained models, and third-party code may be used with c
 | Change 11 B2, conditional selection only (test-aware) | 0.482370 | 0.831365 | 0.610251 | Not queried | Unknown |
 | Change 11 B3, combined (test-aware) | 0.480545 | 0.831365 | 0.608764 | Not queried | Unknown |
 
-Change 11 rows use a new observable-population sensitivity construction, not an independent holdout or a directly comparable replacement for historical matched/general results. The test-aware partitions overlap; all qualification uses paired variants on identical boundaries. The frozen decision is **retain-incumbent**.
+Change 11 rows use a new observable-population sensitivity construction, not an independent holdout or a directly comparable replacement for historical matched/general results. The test-aware partitions overlap; all qualification uses paired variants on identical boundaries. The frozen decision for that run was **retain-incumbent**.
 
-The user-reported Change 07 Public score is external feedback only; it was not used to alter the sealed primary/fallback decision. The Change 09 RBF SVM challenger's user-reported Public score is `0.66083`, below the incumbent's `0.66303`; the incumbent remains the selected submission. The authorized Change 10 Qwen CSV's user-reported Public score is `0.65700`, also below the incumbent; it is external feedback only and did not alter the sealed representation choices, thresholds or incumbent selection. The classical rows are the development-selected `multiclass-logistic/char` family;
+The user-reported Change 07 Public score is external feedback only; it was not used to alter the sealed primary/fallback decision. The Change 09 RBF SVM challenger's user-reported Public score is `0.66083`, below the incumbent's `0.66303`; the incumbent remained the selected submission in those runs. The authorized Change 10 Qwen CSV's user-reported Public score is `0.65700`, also below the incumbent; it is external feedback only and did not alter the sealed representation choices, thresholds or incumbent selection. The classical rows are the development-selected `multiclass-logistic/char` family;
 they are optimistic development comparisons over overlapping 298-paper holdouts,
 not independent or final estimates. Final-holdout performance is unmeasured and
 Private performance is unknown.
@@ -240,6 +292,8 @@ overlapping holdouts. Their matched paired delta against the frozen classical
 comparator is +0.009411 (sample SD 0.017776), within observed variability; this
 does not establish an improvement. Separate semantic inner-only nested-winner
 scores are 0.589994 ± 0.023304 matched and 0.651605 ± 0.025316 general.
+
+The Results rows and the Change 01–11 sections below are **historical run records**. The goal-mode sections are run-specific records of the prior deployment and the active renewed search. Their approval gates, caps, sealed/closed registries, "selected/retained" outcomes and stop conditions are not current project-wide rules. See [Current policy and source status](#current-policy-and-source-status).
 
 ## Implemented Change 01 foundation
 
@@ -436,7 +490,7 @@ or automatic next change exists.
 ## Implemented Change 04 historical ensemble replication
 
 Change 04 independently reimplements the selected historical MPNet/BGE ensemble
-heads under the current leakage-safe protocol. The additive package is
+heads under that run's leakage-safe protocol. The additive package is
 `src/reading_priority/historical_ensemble/` with `scripts/ensemble.py` and
 `scripts/ensemble_acceptance.py`; the closed protocol is
 `experiments/ensemble.json`. No original data, accepted Change 01–03 artifact,
@@ -459,7 +513,7 @@ classical fixed-policy control `0.585145`, BGE-only `0.599813`, MPNet-only
 classical `0.586131` and KRR/BGE `0.595542` matched. The full ensemble has the
 highest matched mean, but its paired advantage over classical (`+0.014438`) and
 KRR/BGE (`+0.005027`) is within observed partition variation. The advisory
-recommendation is therefore to **retain accepted classical and keep the full
+recommendation for that run was therefore to **retain accepted classical and keep the full
 ensemble as a development challenger**; this is reused-development evidence,
 not a final or independent estimate.
 
@@ -676,6 +730,8 @@ higher fallback final score was reported but did not promote the fallback.
 | Clean reproduction | byte-identical CSV; zero new final evaluations |
 | Private performance | unknown; no Kaggle action |
 
+This `85c26d8b…` CSV is the historical sealed Change 07 candidate, not the current deployed goal CSV (`8e2d800…`; see [Current policy and source status](#current-policy-and-source-status)).
+
 The exact command sequence, decisions, development tables, diagnostics, costs,
 source-correction disclosure and limitations are in `experiments/change07.md`
 and `artifacts/change07/main-v3/`. Execution stops at `awaiting-human-review`;
@@ -720,7 +776,7 @@ modal deployment policies were sealed before outer scoring. Development excludes
 reserved IDs/title groups; full-data labels are available only in audited sealed
 deployment fitting. No additional final evaluation occurred.
 
-**Outcome: retain the incumbent; zero challengers qualify.** Nested matched score
+**Outcome: the incumbent was retained; zero challengers qualified.** Nested matched score
 deltas are F `-0.003205`, S `-0.003650`, A `-0.002093`, global `-0.002265`.
 Both nested and exact deployment evidence fail the frozen qualification rubric;
 no fraction, weight or safeguard was revised after the outcomes. The .64 fixed
@@ -775,9 +831,9 @@ uv run --frozen python scripts/selection.py report --config experiments/selectio
 The checks helper executes the full unittest, data-check and evaluator commands
 listed earlier and retains their actual logs. `experiments/change08.md` records
 the full protocol, measured Q/R effects, rejection reasons, source identities,
-resource scope and development/Public/Private limitations. Retain the previously
-submitted incumbent; these results justify no additional challenger upload.
-Human review remains required. No Kaggle action, automatic replacement or commit
+resource scope and development/Public/Private limitations. The previously
+submitted incumbent was retained; these results justified no additional challenger upload.
+Human review was required for that run. No Kaggle action, automatic replacement or commit
 was performed by this workflow.
 
 ## Implemented Change 09 bounded inclusion-head modeling
@@ -852,7 +908,7 @@ SHA-256 `ac0de402ae370efbf4a68faf97eb278d01cc1c37c4155ea30535683d82c0ba1d`,
 596 rows and 418 selected. Its independent validation covers exact IDs, header,
 finite/nonnegative priorities, distinct positives, mask, order, and checksum; clean
 reproduction matches the bytes exactly. The user-reported Public score is `0.66083`,
-below the incumbent's `0.66303`, so the incumbent remains the selected submission.
+below the incumbent's `0.66303`, so the incumbent remained the selected submission for that run.
 
 Clean reproduction independently refits all inclusion heads and calibration in a
 fresh locked environment, matches inner choices, deployment configurations,
@@ -943,9 +999,7 @@ regularization sensitivity and expanded model search do not run.
   (`85c26d8b…`) and final-consumption journal (`fa5514aa…`) remain unchanged.
   No commit, Kaggle upload or automatic incumbent replacement occurred.
 
-The challenger is ready for human review only. The incumbent remains the
-submitted leaderboard entry; changed-representation final and Private
-performance are unknown.
+The challenger was ready for human review only at that point. The incumbent remained the submitted leaderboard entry for that run; changed-representation final and Private performance are unknown.
 
 ### Executed Change 10 commands
 
@@ -1017,7 +1071,7 @@ tuning seals **alpha=1/gamma=1** before outer scoring. B1 preserves A's mask and
 orders by `e`; B2 selects with `e` but retains raw-g order; B3 does both. All keep
 209/298 papers. The primary test-aware deltas are **−0.001496 / −0.003336 /
 −0.004822**. All three improve only 1/5 primary partitions and fail the frozen
-`+0.008` materiality gate. **Outcome: retain-incumbent; zero qualifiers.**
+`+0.008` materiality gate. **Outcome: retain-incumbent for that run; zero qualifiers.**
 
 Raw conditional gain has slightly higher positive-only Spearman on test-aware
 partitions (`0.573109` vs g `0.554558`), but multiplying by p reduces it to
@@ -1088,8 +1142,11 @@ without touching the leaderboard: 20 holdouts of 298 papers with the observable
 test venue mix (`cav 109, lics 94, kr 76, lpnmr 19`, no `iclp`), normalized-title
 groups kept intact, seeds 42–61, manifest digest
 `b72343caae17201b465c01c23cb08d40080a8dc7d364526ca533fc12a02b281a`.
-A second, never-used-for-selection confirmation protocol uses seeds 62–81
+A second confirmation protocol uses seeds 62–81
 (digest `c4fe5c92c531a37a7b288a0bc6c7cdeb1091a3c5b3ee69223367f1259a24e503`).
+The recipe was frozen before that historical run and those seeds were not used
+for its selection decisions, but their labels have since been viewed: they are
+not an untouched, disjoint or independent holdout.
 Every candidate is scored with the exact canonical metric, the fixed policy and a
 paired interval against the reproduced incumbent on identical splits.
 
@@ -1102,9 +1159,11 @@ paired interval against the reproduced incumbent on identical splits.
 Reported leaderboard outcome: the deployed CSV scored **0.66989** (user-reported
 Public, 2026-10-28) against 0.66303 for the sealed Change 07 incumbent. That is
 external feedback received after the recipe was frozen and was not used for any
-model, threshold or partition decision. It also shows the offline protocol
-under-states the reported Public score by about 0.036, so the 0.66 offline gate
-was too high in absolute leaderboard units; see `experiments/goal-lessons.md`.
+model, threshold or partition decision. The difference from the historical
+offline confirmation mean is one observation on different populations, not a
+calibrated offline/Public offset, evidence that the offline gate was too high,
+or a prediction of Private performance. The 0.66 offline target is unchanged;
+Public feedback is not used to recalibrate it.
 
 The final head sums five kernels — BGE title (gamma 4), Qwen3-Embedding-0.6B
 title (gamma 4), SPECTER2 classification-adapter title (gamma 4), character
@@ -1143,3 +1202,478 @@ uv run --frozen python -m unittest tests.test_goal_metric_references tests.test_
 
 See `experiments/goal.md` for the full variant log, oracle headroom, negative
 results and the frozen deployment recipe. Private performance remains **unknown**.
+
+### Continued offline search and runtime safety (2026-10-29)
+
+The renewed search keeps the **0.66 offline gate** and the same selection
+manifest; Public feedback does not change that target. Neither challenger below
+qualifies, and the deployed CSV remains unchanged.
+
+| Challenger | Selection mean | Q | R | Inclusion AUC |
+|---|---:|---:|---:|---:|
+| TabICLv2 on fold-fitted PCA-24 views of BGE/Qwen/SPECTER plus venue/year | 0.61537 | 0.49037 | 0.82684 | 0.80348 |
+| Supervised residual multiview adapter, inner-selected epoch | 0.60244 | 0.47990 | 0.80979 | 0.75564 |
+
+Both use the fixed 66% selection policy; the adapter selects epochs inside each
+outer fit partition and then refits on the full outer fit. Results are
+`artifacts/goal3/tabicl-five.json` and `artifacts/goal3/adapter-selection.json`.
+These overlapping resamples are not independent measurements.
+
+TabICLv2 is synthetic-data pretrained, with no competition labels in its
+pretraining input. Source: [TabICL](https://github.com/soda-inria/tabicl),
+[paper](https://arxiv.org/abs/2602.11139), BSD-3-Clause checkpoint
+`jingang/TabICL` revision `4dcd344ece2c00be9e831fdd35bed57b5ad83e19`,
+`tabicl-classifier-v2-20260212.ckpt`. The experiment records the checkpoint
+SHA-256 and fits every PCA inside its training fold.
+
+An infrastructure bug was also fixed: the SPECTER NPZ loader retained a full
+embedding matrix per paper. The bounded reproduction exceeded 6 GiB before
+inference; after reading the array once, the same end-to-end probe used peak
+process RSS 1.41 GiB. The allocation-budget regression test is
+`tests/test_goal_specter_memory.py`.
+
+Run **one compute job at a time**, isolated from the terminal. For example:
+
+```bash
+# Experimental add-ons stay outside both existing locked environments.
+uv pip install --python runtimes/gpu/.venv/bin/python \
+  --target artifacts/goal3/vendor --no-deps \
+  tabicl==2.2.0 einops==0.8.1 psutil==7.2.2
+
+systemd-run --user --wait --pipe --collect \
+  -p MemoryMax=6G -p MemorySwapMax=0 -p CPUQuota=200% -p TasksMax=32 \
+  -p RuntimeMaxSec=180 -p TimeoutStopSec=5 \
+  -p WorkingDirectory="$PWD" \
+  /usr/bin/env HF_HUB_OFFLINE=1 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 \
+  "$PWD/runtimes/gpu/.venv/bin/python" -u scripts/goal_tabular.py \
+  --out artifacts/goal3/tabicl-five.json
+```
+
+The checkpoint must already be cached for `HF_HUB_OFFLINE=1`; an initial
+single-fold run may omit that variable to acquire the pinned model. For the
+adapter, use the same systemd limits with `.venv/bin/python scripts/goal_adapter.py
+--seeds full --threads 2 --epoch-policy blend=0.75,fraction=0.66,order=gain
+--out artifacts/goal3/adapter-selection.json
+--export-predictions artifacts/goal3/adapter-predictions.json`.
+Systemd enforces the deadline even if the terminal client disconnects.
+
+Additional completed controls and their exact scores are in
+`experiments/goal-lessons.md`: binary-first BGE, true RKHS logistic inclusion,
+joint semantic kernels, bibliographic coupling, and a local Qwen4B embedding
+swap. None passed the gate. The baseline at the identical 66% policy is recorded
+separately in `artifacts/goal3/frozen-fixed66.json`; do not compare a changed
+representation at 66% against the historical 70% policy as an ablation.
+
+External LLM rating inference, pseudo-label generation and prediction services
+are **not allowed**. The user explicitly permits **published OpenAlex
+Topics/Keywords as metadata**; this does not authorize other external LLM
+outputs as experiment inputs. Coding-assistant models are separate from data.
+
+The implemented reference extractor, `scripts/goal_references.py`, uses only
+confirmed identities from the already-frozen Change 05 OpenAlex snapshot
+([OpenAlex](https://openalex.org/), CC0). It performs no network request and emits
+`artifacts/goal3/references.json`; `multi-specter-references` fits reference-ID
+TF-IDF vocabulary/IDF inside each training fold.
+
+`runtimes/gpu/encode_qwen4.py` performs **local, non-generative** embedding
+extraction with [Qwen3-Embedding-4B](https://huggingface.co/Qwen/Qwen3-Embedding-4B)
+(Apache-2.0), revision `5cf2132abc99cad020ac570b19d031efec650f2b`,
+NF4/double quantization and BF16 compute. Its 3,090 × 2,560 title-vector cache is
+`artifacts/goal/embeddings/qwen4-instruct.npz`; metadata binds the fixed
+instruction, source/title digest, pooling, seed, package versions and source.
+The measured peak allocated GPU memory was 2.60 GiB. Install its optional
+packages into the existing add-on directory, not either locked environment:
+
+```bash
+uv pip install --python runtimes/gpu/.venv/bin/python \
+  --target artifacts/goal3/vendor --no-deps \
+  bitsandbytes==0.50.2 accelerate==1.15.0
+```
+
+Run the encoder under the same systemd guard above with `RuntimeMaxSec=900`,
+using `runtimes/gpu/.venv/bin/python -u runtimes/gpu/encode_qwen4.py`.
+Then use the CPU runtime under that guard:
+
+```bash
+python scripts/goal.py evaluate --candidate multi-qwen4 \
+  --policy blend=0.75,fraction=0.66 --out artifacts/goal3/qwen4-selection.json
+python scripts/goal.py evaluate --candidate multi-specter-rkhs \
+  --policy blend=0.75,fraction=0.66 --out artifacts/goal3/rkhs-selection.json
+python scripts/goal_references.py
+python scripts/goal.py evaluate --candidate multi-specter-references \
+  --policy blend=0.75,fraction=0.66 --out artifacts/goal3/references-selection.json
+```
+
+`scripts/goal_binary.py` also implements locally supervised binary/conditional-
+ordinal encoder training and optional rank-8 QLoRA on the same embedding model.
+It never calls text generation or external prediction services. Each worker
+fold receives exactly that fold's fitting labels. Grouped inner rows select the
+epoch; held-out outer labels are only used for scoring. All epochs and fold
+requests are cached with source, model, manifest and GPU/add-on runtime identity.
+Raw QLoRA has been exercised for three epochs on one split; that pilot did not
+qualify and is not a 20-split result.
+
+The additional local training dependency is `peft==0.21.2`, installed into
+`artifacts/goal3/vendor` with the same `uv pip install --target ... --no-deps`
+pattern. A smoke command to run **inside the systemd guard**, using the CPU
+dispatcher (which starts the isolated GPU worker), is:
+
+```bash
+python scripts/goal_binary.py --name qwen4-lora \
+  --model Qwen/Qwen3-Embedding-4B --revision 5cf2132abc99cad020ac570b19d031efec650f2b \
+  --seeds 42 --epochs 1 --freeze 0 --pooling last \
+  --lora-rank 8 --lora-alpha 16 --lora-dropout 0.05 \
+  --lr 0.0001 --head-lr 0.001 --batch-size 4 --max-length 96 \
+  --memory-fraction 0.6 \
+  --instruction "Represent the research topics and technical methods of a scientific paper for classifying a researcher's reading interests." \
+  --out artifacts/goal3/qlora-smoke.json
+```
+
+Use `RuntimeMaxSec=900` for that smoke. Keep the host's 6 GiB/no-swap cgroup
+limit; GPU allocation is separately capped at fraction 0.6. Decoder pooling
+selects the actual last unmasked position, including left-padded batches;
+`tests/test_goal_pooling.py` guards that boundary.
+
+Supervised-vector transfer is also implemented. `goal_binary.py
+--export-embeddings` writes atomic per-fold/per-epoch NPZs containing the 2,494
+paper IDs, normalized float32 vectors and source/model/fitting-fold metadata
+(no labels). `goal_refit.py` inherits the export flag and emits corresponding
+features from a fresh full-outer-fit model. Missing, stale or mismatched exports
+invalidate that fold's cache.
+
+`scripts/goal_encoder_kernel.py` replaces the frozen BGE block with those
+fine-tuned vectors while retaining Qwen/SPECTER/lexical/metadata kernels and the
+existing KRR/logistic heads. Inner-only kernel predictions select the epoch;
+only then are the full-fit encoder's outer predictions computed. It verifies
+the current fitting-data digest and source identity and aligns vectors by ID,
+not file order. The following complete one-epoch, one-split path has been run
+under the guard above; each command fits within `RuntimeMaxSec=180`:
+
+```bash
+python scripts/goal_binary.py --name bge-embed-smoke --seeds 42 --epochs 1 \
+  --export-embeddings --memory-fraction 0.6 --out artifacts/goal3/bge-embed-smoke.json
+python scripts/goal_refit.py --predictions artifacts/goal3/bge-embed-smoke.json \
+  --seeds 42 --out artifacts/goal3/bge-embed-refit-smoke.json
+python scripts/goal_encoder_kernel.py \
+  --inner-predictions artifacts/goal3/bge-embed-smoke.json \
+  --refit-predictions artifacts/goal3/bge-embed-refit-smoke.json \
+  --seeds 42 --out artifacts/goal3/encoder-kernel-smoke.json
+```
+
+That kernel smoke scored 0.63377 on seed 42, versus the paired frozen 0.63430;
+it proves the training/export/refit/kernel path, not an improvement or the
+20-split gate. `tests/test_goal_encoder_kernel.py` guards supervised-fold
+identity and paper-ID alignment. The export-enabled neural predictions exactly
+match the prior non-export one-epoch BGE smoke (0.6073222876675674).
+
+### Architecture-level search: rated references (implemented; pilot only)
+
+The old encoder-feature/kernel branch finished its already-running evaluation
+at 0.61330 over the fixed 20 splits and is closed as a component-ablation chain.
+The new selected architecture is **query/reference token cross-attention with
+training-fold ratings in memory values**, not a replacement kernel or head.
+The inductive paper/author/topic/citation graph is also implemented and piloted
+on two splits, not promoted to fixed20; it is not another encoder/head/kernel swap.
+
+`scripts/goal_retrieval.py` retrieves 32 fitting-only candidates using frozen
+title vectors, excludes the query's entire normalized-title group (including
+training episodes), deduplicates reference groups and samples eight supports.
+`runtimes/gpu/retrieval_worker.py` learns a two-block, four-head, width-128
+classifier over frozen BGE tokens and reference-rating embeddings. An inner
+298-paper evaluation selects the epoch; a fresh outer-fit model uses that
+epoch before any outer truth is scored. `--mode query-only` retains the matched
+query path with no reference-memory contribution. The 66% policy is a control,
+not a search-wide restriction.
+
+Actual title-only results on seeds 42/43:
+
+| Method | Mean score | Mean Q | Mean R | Status |
+|---|---:|---:|---:|---|
+| Paired frozen control | 0.62909 | 0.51446 | 0.80945 | Reference |
+| Rated-reference cross-attention | 0.61448 | 0.49919 | 0.79905 | Two-split pilot |
+| Matched query-only control | 0.59550 | 0.48641 | 0.76767 | Two-split pilot |
+
+Memory improves its matched control on both splits but not the strong frozen
+reference. **No retrieval architecture has a full-20 result or has passed
+the unchanged >=0.66 gate.** These resamples overlap; no independence or
+family-ceiling claim follows. Receipts and inner epoch choices are under
+`artifacts/goal3/rated-memory*`; all scored variants are logged in
+`artifacts/goal3/attempt-ledger.json`.
+
+Run these commands sequentially **inside the systemd guard above**, with the
+same BLAS/thread limits, finite `RuntimeMaxSec=600`, and no other heavy job.
+Use the GPU interpreter for encoding and the root CPU interpreter for the
+dispatcher/report; the dispatcher starts its GPU worker:
+
+```bash
+runtimes/gpu/.venv/bin/python runtimes/gpu/encode_memory_tokens.py \
+  --out artifacts/goal3/memory-tokens.npz --memory-fraction 0.6
+.venv/bin/python scripts/goal_retrieval.py --seeds 42,43 --epochs 20 \
+  --out artifacts/goal3/rated-memory-pilot.json
+.venv/bin/python scripts/goal_retrieval.py --seeds 42,43 --epochs 20 \
+  --mode query-only --out artifacts/goal3/rated-memory-query-control.json
+.venv/bin/python scripts/goal_retrieval_report.py \
+  --receipt artifacts/goal3/rated-memory-pilot.json \
+  --receipt artifacts/goal3/rated-memory-query-control.json \
+  --out artifacts/goal3/rated-memory-diagnostics.json
+```
+
+The report command has run and records representative false inclusions and
+exclusions plus covered/missing strata. It fits/tunes nothing; those strata
+are descriptive and cannot establish the causal benefit of abstracts.
+The pinned BGE revision/MIT license and ordered title fingerprints are in the
+token cache. Default encoding is title-only/max64; token cache metadata now
+declares its sequence length, which the worker checks against actual arrays.
+
+### Abstract coverage: acquisition evidence, not a model verdict
+
+The actual frozen-snapshot audit found **1,451/3,090 usable abstracts (46.96%)**:
+1,167/2,494 train and 284/596 test. Of the 1,639 missing rows, **1,461 had not
+been attempted**, 176 had a null abstract in the accepted source, and two
+failed quality screens. Missingness is non-random by venue/year, including
+LPNMR 0%, CAV 37.13% and LICS 72.44%. Neither this coverage nor the historical
+enriched pilot establishes that abstracts are unhelpful.
+
+The implemented audit/recovery drivers preserve the original snapshot and
+use public source text only. Run inside the same finite cgroup guard with
+`OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2` even for metadata
+jobs; the CPU quota alone does not cap BLAS thread creation:
+
+```bash
+.venv/bin/python scripts/goal_metadata_recovery.py
+.venv/bin/python scripts/goal_metadata_acquire.py \
+  --input artifacts/goal3/metadata-audit.json \
+  --out artifacts/goal3/metadata-acquisition --limit 10 --max-papers 2000
+# Independent provider only; this does not retry a rate-limited S2 request.
+.venv/bin/python scripts/goal_metadata_acquire.py \
+  --input artifacts/goal3/metadata-audit.json \
+  --out artifacts/goal3/metadata-acquisition --provider openalex \
+  --limit 100 --max-papers 2000 --max-seconds 120
+```
+
+Observed: one cached abstract recovered, then 124 new source-accepted S2
+abstracts (96 train/28 test); the next S2 batch returned 429 and stopped.
+The corpus compiler has now verified **1,576/3,090 (51.00%)**, with zero
+cross-source merge rejections. Ten and then 100 bounded OpenAlex DOI calls
+added no accepted abstracts. Responses and accepted records are immutable;
+the first-pass summary is preserved as `summary-s2-first-pass.json`.
+Identity/version conflicts and provider-null abstracts remain recorded,
+not silently counted as “no abstract exists”.
+
+All acquisition is label-blind; no LLM summary, TLDR, rating inference or
+pseudo-label enters it. OpenAlex's CC0 metadata notice is not a claim that
+every underlying abstract is CC0; per-source rights uncertainty is retained.
+Verified abstract content has now been exercised within rated memory with title
+fallback and matched controls. The completed 256-token pilots are below; none
+passed its registered screening rule. Corpus v1 stays frozen for those results.
+See `experiments/goal-lessons.md` for provenance, coverage and the fixed-20
+qualification boundary.
+
+
+### Controlled abstract pilot (completed; not promoted)
+
+All three registered 256-token configurations completed on seeds 42/43 with
+inner-only epoch choice, fresh outer-fit refits and the same 197/298 selection:
+
+| Configuration | Mean score | Mean Q | Mean R | Inclusion AUC |
+|---|---:|---:|---:|---:|
+| Rated-memory title256 | 0.61143 | 0.49724 | 0.79370 | 0.77812 |
+| Rated-memory title+abstract256 | 0.60714 | 0.49674 | 0.78062 | 0.77009 |
+| Query-only title+abstract256 | 0.59746 | 0.48805 | 0.77014 | 0.72509 |
+
+The primary loses to the same-length title control on both splits and is below
+the paired frozen reference (0.62909). No full-20 run was started for it.
+This is a limited-coverage, particular-model result, not evidence of an
+abstract/author/retrieval-family ceiling. The three controlled runs used the
+unchanged 51.00% corpus; later recovered text is not retroactively credited.
+GNU `time` measured about 2.60–2.61 GiB peak RSS for the memory runs, zero swaps,
+inside the unchanged 6 GiB/no-swap/GPU-fraction-0.6 guards.
+
+These commands have actually run, sequentially inside the guard above:
+
+```bash
+.venv/bin/python scripts/goal_metadata_corpus.py \
+  --out artifacts/goal3/metadata-corpus.json
+runtimes/gpu/.venv/bin/python runtimes/gpu/encode_memory_tokens.py \
+  --corpus artifacts/goal3/metadata-corpus.json --max-length 256 \
+  --out artifacts/goal3/memory-tokens-abstracts.npz --memory-fraction 0.6
+runtimes/gpu/.venv/bin/python runtimes/gpu/encode_memory_tokens.py \
+  --max-length 256 --out artifacts/goal3/memory-tokens-title256.npz \
+  --memory-fraction 0.6
+.venv/bin/python scripts/goal_retrieval.py \
+  --token-cache artifacts/goal3/memory-tokens-title256.npz --seeds 42,43 --epochs 20 \
+  --out artifacts/goal3/rated-memory-title256-pilot.json
+.venv/bin/python scripts/goal_retrieval.py \
+  --token-cache artifacts/goal3/memory-tokens-abstracts.npz --seeds 42,43 --epochs 20 \
+  --out artifacts/goal3/rated-memory-abstract256-pilot.json
+.venv/bin/python scripts/goal_retrieval.py \
+  --token-cache artifacts/goal3/memory-tokens-abstracts.npz --seeds 42,43 --epochs 20 \
+  --mode query-only --out artifacts/goal3/rated-memory-abstract-query-control.json
+```
+
+Use finite `RuntimeMaxSec=900` for these larger-context model runs, one heavy
+job at a time, with the same CPU/RAM/no-swap/GPU limits. The report command
+supports `--corpus artifacts/goal3/metadata-corpus.json` and now emits
+covered/missing **venue/year** recall, selection and error strata. The combined
+report is `artifacts/goal3/rated-memory-abstract-diagnostics.json`; it fits or
+tunes nothing and is not a new scored candidate.
+
+Further label-blind acquisition followed verified S2-paper-ID → DOI → OpenAlex
+bridges for matched records with null S2 abstracts. Original dataset identity
+and match/content gates are preserved, not rewritten to fit a provider.
+Fifty-two actual requests added 11 abstracts. A separate validated
+`artifacts/goal3/metadata-corpus-v2.json` contains **1,587/3,090 (51.36%)**
+usable abstracts with zero merge rejections; the pilot v1 input is unchanged.
+The rate-limited S2 request was not retried and no paid endpoint/LLM summary
+or pseudo-rating was used.
+
+The **inductive typed rating graph** is implemented and piloted:
+four relations (semantic/full-name author/published aboutness/bibliographic
+coupling), fitting-only transformations and label messages, whole-query-title-
+group masking before all training message layers, and strictly fitting-to-query
+inference with no query feedback. Its matched label-channel-off control retains
+the same modules and graph. Both remain below the paired frozen reference.
+The >=0.66 fixed-20 goal, frozen confirmation and broader checks are unchanged.
+
+### Typed-graph pilot (completed; not promoted)
+
+| Pilot seeds 42/43 | Mean score | Mean Q | Mean R | Selected |
+|---|---:|---:|---:|---:|
+| Fitting-only rated graph | 0.61463 | 0.50148 | 0.79374 | 66.11% |
+| Label-channel-off graph control | 0.60919 | 0.49843 | 0.78326 | 66.11% |
+| Paired frozen reference | 0.62909 | 0.51446 | 0.80945 | 66.11% |
+
+`scripts/goal_graph.py` performs inner-only epoch selection, freezes choices,
+then refits fresh full-fit models before outer scoring. `graph_data.py` creates
+fold-fitted, label-free graph arrays; `runtimes/gpu/graph_worker.py` receives
+only that stage's fitting labels. The current width/layers/epochs/policy are
+declared pilot settings, not repository-wide architecture restrictions.
+
+The dense aggregation backend passed an actual deterministic CUDA comparison
+with the preserved gather implementation: forward/gradient errors below 1e-6,
+identical one-epoch canonical score and query-batch independence. Actual
+two-split runs used at most 1.50 GiB host RSS and no swap; the GPU fraction cap
+remained 0.6. Forty-eight graph boundary regressions passed. This is runtime
+and leakage-boundary evidence, not evidence that the score gate was reached.
+
+The current worker additionally excludes each training query's entire title
+group from **all reference-source columns** before message passing and
+renormalizes remaining relation edges. A real CUDA counterfactual verified
+that query-feature changes no longer affect fitting-reference hidden states
+(zero change after correction). This fixes a train/inference topology
+mismatch; it is not evidence that held-out labels leaked before the correction.
+
+| Topology-aligned seeds 42/43 | Mean score | Mean Q | Mean R |
+|---|---:|---:|---:|
+| Fitting-rating graph | 0.61458 | 0.50142 | 0.79374 |
+| Label-channel-off control | 0.61413 | 0.50185 | 0.79115 |
+
+Neither qualifies for fixed20 promotion. These current commands reproduce the
+topology-aligned procedure; original scored code is retained in
+`artifacts/goal3/source-snapshots/` with checksum/original-path manifests.
+
+Run these **sequentially** under the existing cgroup wrapper, with
+`RuntimeMaxSec=900`, `MemoryMax=6G`, `MemorySwapMax=0`, `CPUQuota=200%`,
+`TasksMax=32`, BLAS/OpenMP threads 2 and the offline GPU runtime:
+
+```bash
+.venv/bin/python scripts/goal_graph.py --seeds 42,43 --epochs 20 \
+  --mode rated-graph --out artifacts/goal3/rated-graph-episodic-rated-pilot.json
+.venv/bin/python scripts/goal_graph.py --seeds 42,43 --epochs 20 \
+  --mode unrated-graph --out artifacts/goal3/rated-graph-episodic-unrated-pilot.json
+.venv/bin/python scripts/goal_retrieval_report.py \
+  --receipt artifacts/goal3/rated-graph-episodic-rated-pilot.json \
+  --receipt artifacts/goal3/rated-graph-episodic-unrated-pilot.json \
+  --corpus artifacts/goal3/metadata-corpus-v2.json \
+  --out artifacts/goal3/rated-graph-episodic-diagnostics.json
+```
+
+Current metadata supports published aboutness for 1,274/2,494 training papers
+and reference lists for 1,101. Neither these coverage-limited graph results nor
+the ~51% abstract pilot establish that richer metadata or abstracts cannot help.
+Further label-blind OpenAlex and original-publisher recovery has run and produced
+separate verified corpora; frozen model inputs were not overwritten.
+
+### Joint relative-rating cross-encoder (implemented; title pilots complete)
+
+Next architectural hypothesis: a locally fine-tuned pretrained Transformer
+jointly processes query/reference text, then predicts relative grade logits
+anchored to a known **fitting-fold** reference rating. Predictions are decoded
+to five valid absolute grades and averaged equally per reference paper.
+This differs from the frozen token-memory attention and typed-message graph
+already piloted. A fixed-origin control removes the reference-rating channel.
+Title-only architecture evidence will remain separate from richer-abstract
+evidence; incomplete coverage cannot establish that abstracts are useless.
+Actual CUDA smoke and 40 focused CPU regressions passed. The one-epoch,
+seed-42 infrastructure smoke scored 0.60896949; it is not gate evidence.
+Peak process RSS was 1,721,176 KiB; CUDA allocated/reserved peaks were
+990,060,032/1,444,937,728 bytes, with no swap. Proper six-epoch title-only
+rated/fixed-origin pilots scored 0.61909840/0.61736347 on seeds 42–43;
+both underperform the paired frozen reference 0.62909207. Their inner-selected
+epochs were 4/4 and 5/4. Richer-text pilots use the same architecture and
+384-token pair limit with the separately frozen corpus-v4. No cross-encoder
+has fixed20 evidence; the title result does not establish abstract utility.
+
+The public metadata acquirer now supports `--openalex-route title` and
+`--openalex-route work-id --references artifacts/goal3/references.json`.
+Forty-four acquisition/corpus regressions passed; two real exact-ID batches
+returned all 178 requested works but added no usable text. Twenty initial
+title requests also produced no accepted text; identity conflicts were not
+relaxed. Source HTTP 200 alone is neither identity nor abstract coverage.
+Current-missing-only request views preserve original metadata and exclude
+already-covered corpus-v2 papers. Bounded CAV title recovery accepted 21 new
+originals, then OpenAlex returned HTTP 429 and stopped without retry/bypass.
+The independent KR publisher adapter passed 21 contracts and recovered 26
+originals from official proceedings HTML, retaining copyright/rights uncertainty.
+After checksum/identity/content/reuse validation, the separate
+`artifacts/goal3/metadata-corpus-v4-publisher.json` contains **1,634/3,090
+(52.88%)** usable originals, zero merge rejections, 1,309 train/325 test.
+SHA-256: `2f50d53bde77da12d555ce6bbcb3fe01a42ca9cbeca8149b58de4900a309cbf3`.
+This is metadata recovery, not model-score evidence; coverage remains especially
+low for LPNMR (4/153). Previous pilots retain their original frozen inputs.
+
+
+### Offline two-source identity recovery (implemented and verified)
+
+`scripts/goal_metadata_corroboration.py` recovers abstracts from existing raw
+caches only: no API calls, provider retries, ratings or manual ID whitelist.
+The new explicit confidence tier requires the original exact S2 paper hash,
+bound source lookups, exact title/year, matching valid DOI and canonical-source
+author corroboration. Original author errors are disclosed, never overwritten.
+The corpus compiler independently replays the raw proof; version conflicts,
+ambiguous works, text tampering and cross-title reuse remain rejected.
+
+Forty-eight focused recovery/corpus regressions passed. The actual offline
+builder accepted **19** previously missing originals (17 train/2 test), not
+all 23 feasibility-probe records. A fresh corpus compilation had zero merge
+rejections; the actual model corpus consumer validated all 3,090 rows and
+all abstract provenance. Frozen v5 has **1,653/3,090 (53.50%)** usable
+abstracts: 1,326/2,494 train and 327/596 test. Coverage remains non-random:
+CAV 428/878, ICLP 139/456, KR 479/812, LICS 603/791, LPNMR 4/153.
+All original metadata and all 1,634 existing v4 abstracts are unchanged.
+
+Under the documented resource guard:
+
+```bash
+.venv/bin/python scripts/goal_metadata_corroboration.py \
+  --base-corpus artifacts/goal3/metadata-corpus-v4-publisher.json \
+  --acquisition artifacts/goal3/metadata-acquisition \
+  --acquisition artifacts/goal3/metadata-acquisition-title \
+  --acquisition artifacts/goal3/metadata-acquisition-workid \
+  --out artifacts/goal3/metadata-id-corroboration
+.venv/bin/python scripts/goal_metadata_corpus.py \
+  --acquisition artifacts/goal3/metadata-acquisition \
+  --acquisition artifacts/goal3/metadata-acquisition-title \
+  --acquisition artifacts/goal3/metadata-acquisition-workid \
+  --acquisition artifacts/goal3/metadata-acquisition-kr \
+  --acquisition artifacts/goal3/metadata-id-corroboration \
+  --out artifacts/goal3/metadata-corpus-v5-id-corroborated.json
+```
+
+The builder refuses populated output; use a clean reproduction directory,
+not the existing accepted-record directory. V5 SHA-256:
+`a492516ef6a745bd29c966f73de525383fd26c0803adba161fedcaaedbc4de83`.
+Source commit `1640b5fa…` plus the 15-file working-tree source snapshot
+`artifacts/goal3/source-snapshots/53da5a187933ac8c3935a3e2a3c7d43746b7754858e096261b7642c88be7e53e/`
+preserve the implementation beyond that older commit. Existing pair pilots
+retain corpus-v4; no score is attributed to v5 before a model run uses it.

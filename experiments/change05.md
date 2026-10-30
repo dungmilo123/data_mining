@@ -1,5 +1,10 @@
 # Change 05 — External abstract enrichment feasibility
 
+> Historical run record: approvals, acquisition limits and Phase 4 decisions
+> below apply to Change 05 only. They are not current search bans. New
+> hypothesis-driven ablations follow `AGENTS.md` and `experiments/goal.md`;
+> preserve this run's frozen evidence and integrity boundaries.
+
 **Status: Phase 1–3 feasibility delivery complete and engineering-accepted.**
 Bounded anonymous OpenAlex acquisition, freezing, protected quality analysis,
 the bibliographic audit, the feasibility report and offline reproduction are

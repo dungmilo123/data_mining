@@ -1,5 +1,11 @@
 # Change 08 — frozen BGE selection-policy optimization
 
+> **Historical scope.** The closed `selection.json` declaration, its bounded
+> function set and the "retain incumbent by default" acceptance rule governed
+> this change only. They are not current model/policy locks and not a ban on new
+> hypotheses or retries. See `experiments/goal.md` for the active gate and
+> search policy.
+
 ## Status and evidence boundaries
 
 Implementation and acceptance complete. The bounded experiment is negative:
