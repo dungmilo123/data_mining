@@ -1,0 +1,17 @@
+{
+  "method": "ft-bge-title_multi-specter_blend",
+  "status": "recorded in experiment-log.md; not re-run in this checkout",
+  "confirmation": {
+    "protocol": "20 venue-matched 298-paper holdouts, seeds 62..81",
+    "score": 0.63390,
+    "Q": 0.51085,
+    "R": 0.83597,
+    "selected_fraction": 0.66,
+    "incumbent_score": 0.61589
+  },
+  "public_leaderboard": {
+    "score": 0.66989,
+    "note": "user-reported feedback, not used for tuning; Private is unknown"
+  },
+  "submission_sha256": "8e2d80024f60545d30e40c20582b2ead83348f9be07e92a491af90da9e8ad118"
+}

@@ -1,21 +1,49 @@
-# Python environment
+# Python environment and bytecode
 .venv/
 __pycache__/
 *.py[cod]
 .python-version
 
-# Tooling / editor
-.DS_Store
-.idea/
-.vscode/
+# Build / packaging
+build/
+dist/
+*.egg-info/
+
+# Test, lint and type-check caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
 
 # Jupyter
 .ipynb_checkpoints/
 
-# Local outputs
-*.log
-
+# Tooling / editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
 .agents/skills
 .opencode/
 openspec/
-artifacts/
+
+# Secrets (e.g. Kaggle credentials)
+.env
+kaggle.json
+
+# Logs
+*.log
+
+# Regenerable heavy artifacts: embedding caches and model weights.
+# Small evidence files under artifacts/ (splits.json, runs/*.json,
+# finetune requests) stay tracked for reproduction.
+artifacts/**/embeddings/
+*.npz
+*.npy
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.ckpt
+*.pkl

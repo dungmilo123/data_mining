@@ -3,9 +3,9 @@ import json
 import unittest
 from collections import Counter
 from dataclasses import replace
-from reading_priority.data import INPUTS, ROOT, Paper, load_papers, sha256
+from reading_priority.data import INPUTS, Paper, load_papers, sha256
 from reading_priority.splits import (NORMALIZATION, Infeasible, SearchExhausted, assign,
-    generate_manifest, normalize_title, replay_manifest, title_groups, validate_config)
+    fingerprint, generate_manifest, normalize_title, replay_manifest, title_groups, validate_config)
 
 
 def papers(titles, venues=None):
@@ -15,7 +15,32 @@ def papers(titles, venues=None):
 
 class SplitTests(unittest.TestCase):
     def config(self):
-        return json.loads((ROOT/'experiments/foundation.json').read_text())
+        return {
+            'version': 1,
+            'size': 298,
+            'quotas': {'cav': 109, 'lics': 94, 'kr': 76, 'lpnmr': 19, 'iclp': 0},
+            'roles': {
+                'reserved-final': [10000],
+                'development-matched': [0, 1, 2, 3, 4],
+                'development-general': [100, 101, 102, 103, 104],
+            },
+            'random_policy_seed_offset': 200000,
+            'search_budget': 100000,
+            'expectations': {
+                'train': {
+                    'rows': 2494,
+                    'labels': {'1': 903, '2': 514, '3': 438, '4': 367, '5': 272},
+                    'venues': {'cav': 657, 'lics': 604, 'kr': 661, 'lpnmr': 116, 'iclp': 456},
+                    'missing': {'id': 0, 'title': 0, 'venue': 0, 'year': 0, 'authors': 192, 'doi': 0},
+                    'venue_means': {'cav': 2.12, 'lics': 1.94, 'kr': 2.73, 'lpnmr': 3.14, 'iclp': 2.94},
+                },
+                'test': {
+                    'rows': 596,
+                    'venues': {'cav': 221, 'lics': 187, 'kr': 151, 'lpnmr': 37},
+                    'missing': {'id': 0, 'title': 0, 'venue': 0, 'year': 0, 'authors': 41, 'doi': 0},
+                },
+            },
+        }
 
     def test_normalization_groups_and_order(self):
         self.assertEqual(normalize_title('  ＡＢＣ:  Paper! '), 'abc paper')
@@ -81,7 +106,7 @@ class SplitTests(unittest.TestCase):
         c = self.config()
         data = load_papers(INPUTS['train.csv'], True)
         checksums = {k: sha256(v) for k, v in INPUTS.items()}
-        cs = sha256(ROOT/'experiments/foundation.json')
+        cs = fingerprint(c)
         manifest = generate_manifest(data.papers, c, checksums, cs)
         self.assertEqual(manifest, generate_manifest(data.papers[::-1], c, checksums, cs))
         self.assertEqual(manifest, replay_manifest(manifest, data.papers, c, checksums, cs))

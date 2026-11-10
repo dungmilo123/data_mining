@@ -83,9 +83,23 @@ class DataTests(unittest.TestCase):
             self.assertEqual(load_template(p)[0]['id'], '001')
 
     def test_report_and_metadata_discrepancy(self):
-        import json
-        from reading_priority.data import INPUTS, ROOT, validate_data
-        config = json.loads((ROOT/'experiments/foundation.json').read_text())
+        from reading_priority.data import INPUTS, validate_data
+        config = {
+            'expectations': {
+                'train': {
+                    'rows': 2494,
+                    'labels': {'1': 903, '2': 514, '3': 438, '4': 367, '5': 272},
+                    'venues': {'cav': 657, 'lics': 604, 'kr': 661, 'lpnmr': 116, 'iclp': 456},
+                    'missing': {'id': 0, 'title': 0, 'venue': 0, 'year': 0, 'authors': 192, 'doi': 0},
+                    'venue_means': {'cav': 2.12, 'lics': 1.94, 'kr': 2.73, 'lpnmr': 3.14, 'iclp': 2.94},
+                },
+                'test': {
+                    'rows': 596,
+                    'venues': {'cav': 221, 'lics': 187, 'kr': 151, 'lpnmr': 37},
+                    'missing': {'id': 0, 'title': 0, 'venue': 0, 'year': 0, 'authors': 41, 'doi': 0},
+                },
+            }
+        }
         original = validate_data(config)
         self.assertEqual(original['expectation_discrepancies'], [])
         self.assertEqual(original['observed']['train']['duplicate_doi_excess'], 38)

@@ -1,0 +1,9 @@
+{
+  "method": "ft-bge-title_multi-specter_blend",
+  "candidate": "multi-specter",
+  "finetune": "ft-title",
+  "epoch": 4,
+  "weight": 0.75,
+  "policy": "blend=0.75,fraction=0.66",
+  "output": "ft-bge-title_multi-specter_blend.csv"
+}

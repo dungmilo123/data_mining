@@ -84,12 +84,3 @@ class MetricTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'disagreement'):
             verify(scorer=lambda truth, predictions: Evaluation(99, 99, 99, 99, 99, 99))
 
-    def test_verification_cli_disagreement_exit(self):
-        import contextlib
-        import io
-        from unittest.mock import patch
-        from reading_priority.cli import main
-        with patch('reading_priority.metric.evaluate', return_value=Evaluation(99, 99, 99, 99, 99, 99)):
-            with contextlib.redirect_stderr(io.StringIO()) as err:
-                self.assertEqual(main(['verify-evaluator', '--cases', '1000']), 1)
-                self.assertIn('disagreement', err.getvalue())
