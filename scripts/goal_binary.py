@@ -62,10 +62,10 @@ def main(argv=None):
                         help='also cache L2-normalized pooled encoder vectors per epoch')
     parser.add_argument('--seed', type=int, default=20261029)
     parser.add_argument('--inner-size', type=int, default=298)
-    parser.add_argument('--protocol', choices=['selection', 'confirmation'],
+    parser.add_argument('--protocol', choices=list(protocol.PROTOCOLS),
                         default='selection')
-    parser.add_argument('--memory-fraction', type=float, default=0.7,
-                        help='per-process GPU memory cap; 0.7 of 8 GiB is 5.6 GiB')
+    parser.add_argument('--memory-fraction', type=float, default=0.6,
+                        help='per-process GPU memory cap (workstation limit: 0.6 of 8 GiB)')
     parser.add_argument('--threads', type=int, choices=[1, 2], default=2,
                         help='CPU threads in the worker (hard cap: 2)')
     parser.add_argument('--blend', type=float, default=0.75,
@@ -77,7 +77,7 @@ def main(argv=None):
     parser.add_argument('--out', help='summary JSON path; defaults inside the cache')
     args = parser.parse_args(argv)
     if args.seeds is None:
-        seeds = protocol.SEEDS if args.protocol == 'selection' else protocol.CONFIRMATION_SEEDS
+        seeds = protocol.seeds_for(args.protocol)
     else:
         seeds = tuple(int(piece) for piece in args.seeds.split(',') if piece.strip())
     if not seeds:

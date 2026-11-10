@@ -18,8 +18,10 @@ candidate registry are historical records, not current search limits.
   and it is not part of the current gate or a substitute for the 0.66 mean. Do
   not lower or recalibrate the gate from Public feedback.
 - The executable `scripts/goal.py gate` checks all 20 unique fixed seeds, the
-  selection manifest and consistency of the reported mean with fold scores.
-  It has no threshold-override option. Optional baseline intervals are
+  selection manifest and consistency of the reported mean with fold scores,
+  then independently re-scores each fold from its stored priorities with the
+  canonical metric (receipts without priorities cannot pass; review
+  2026-11-06). It has no threshold-override option. Optional baseline intervals are
   descriptive only; confirmation, broader validation and reproduction remain
   separate completion evidence.
 
@@ -47,12 +49,16 @@ Three kinds of statements are deliberately kept separate:
    are evidence and defaults, not universal competition law or current search
    bans.
 
-Current data-source constraint: no external LLM rating, pseudo-label or
-prediction pipeline. Explicit exception: published OpenAlex Topics/Keywords
-metadata may be used; local pretrained embedding/fine-tuning is not external LLM
-prediction. Current resource constraint: one heavy job at a time under a finite
-systemd cgroup (`MemoryMax=6G`, no swap, `CPUQuota=200%`, `TasksMax=32`) and the
-GPU cap.
+Current data-source constraint: external LLM/API ratings, externally generated
+pseudo-labels and remote prediction outputs remain forbidden. The user now permits
+**pseudo-labels generated entirely local**: teachers fit only the relevant stage's
+fitting labels, and confidence filters/weights/epochs remain inner-selected.
+Declare the unlabeled population; query/test-pool use retains the conditional
+transductive requirements. Pseudo-labels are not researcher ratings or a license
+to alter originals. Published OpenAlex Topics/Keywords remain approved metadata.
+Local pretrained embedding/fine-tuning is not an external prediction service.
+One heavy job at a time still runs under the finite systemd cgroup
+(`MemoryMax=6G`, no swap, `CPUQuota=200%`, `TasksMax=32`) and GPU cap.
 
 Transductive/unsupervised use of visible test metadata is permitted by the
 current user only where official rules do not prohibit it; any such simulation
@@ -67,10 +73,11 @@ requirement.
 - Log every observed score with candidate, protocol, split/seed set and result.
   Distinguish infrastructure/correctness smokes from model-selection attempts;
   scored smokes are exposure, not independent candidate evidence.
-- Artifact-backed ledger: `artifacts/goal3/attempt-ledger.json` records 20
-  distinct renewed-search fixed-20 configurations plus 23 pilot/smoke configurations,
-  each with its artifact, candidate, fold count and mean. These are **minimum
-  configuration counts**, not lifetime command counts or statistically
+- Artifact-backed ledger: `artifacts/goal3/attempt-ledger.json` records 24
+  distinct renewed-search fixed-20 configurations plus 30 pilot/smoke configurations,
+  four confirmation receipts and four separate five-fold screening receipts.
+  Screening receipts contain multiple configurations. These are **minimum
+  artifact-backed counts**, not lifetime commands or statistically
   independent trials: control/export-only replays, infrastructure smokes,
   failed runs and citation/ID diagnostics are additional exposure not fully
   counted. Historical logs separately record 24 first-round and 12 round-2
@@ -253,13 +260,34 @@ differ because the split draws differ in difficulty (the incumbent is also
 0.0124 higher there).
 
 **Gate status: not met.** The best offline mean is 0.63390 on confirmation and
-0.61952 on selection at the time of this run; later measurements reached
-0.62164 on selection (see `goal-lessons.md`), still below the 0.66 threshold.
-Oracle bounds (oracle selection and ordering mean 0.7516) show policy alone does
-not explain the gap; round 2's mask decomposition identifies inclusion-mask
-quality as the larger lever.
+0.61952 on selection at the time of this run. Later measurements reached
+0.62280 selection / 0.63529 confirmation with a four-member prediction ensemble
+and 0.62308 selection with its six-member variant (see `goal-lessons.md`), still
+below the 0.66 threshold. The exact non-deployable bound (perfect selection and
+ordering, per-split count) is 0.7516 on these 298-row splits, so policy alone
+cannot explain the gap; the mask decomposition identifies inclusion-mask quality
+as the larger lever.
 
-## Reported leaderboard outcome
+`scripts/goal_ceiling.py` quantifies the requirement
+(`artifacts/goal3/ceiling-analysis.json`): with a perfect inclusion mask but the
+existing gain ordering the mean is **0.7343**, and reaching 0.66 with the fixed
+0.75/0.66/gain policy needs inclusion **AUC ~= 0.905**. The strongest measured
+single family is 0.8035 (`tabicl-five`) and the six-member ensemble is 0.8129.
+That gap, not policy, is what blocks the gate.
+
+## Reported leaderboard outcomes
+
+| Submission | Offline mean (40 splits) | Public (user-reported) |
+|---|---:|---:|
+| Sealed Change 07/08 incumbent | 0.61096 | 0.66303 |
+| Deployed fine-tune blend (0.75) | 0.62782 | **0.66989** |
+| Four-member ensemble | 0.62905 | 0.65353 |
+
+The ensemble's offline ordering contradicts its leaderboard ordering, so an
+offline margin of ~+0.001 does not predict a leaderboard gain. Full paired table
+in `artifacts/goal3/paired40.json`; the deployed CSV is unchanged.
+
+### The 0.66989 observation
 
 The deployed CSV scored **0.66989** on Kaggle (user-reported, Public, recorded
 2026-10-28), versus 0.66303 for the sealed Change 07 incumbent. This is a single

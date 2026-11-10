@@ -7,6 +7,7 @@ import json
 import math
 from pathlib import Path
 
+from .. import metric
 from . import features, finetune, policy, protocol, runner
 
 # Extensible reproduction presets, not a closed model-search space. New recipes
@@ -165,7 +166,7 @@ def _fingerprints():
 def command_manifest(args):
     dataset = protocol.load_training()
     splits = protocol.ensure_splits(dataset, args.protocol)
-    report = protocol.verify_splits(dataset, splits)
+    report = protocol.verify_splits(dataset, splits, args.protocol)
     print(json.dumps({'digest': protocol.manifest_digest(splits),
                       'path': str(protocol.manifest_path(args.protocol)),
                       'splits': len(splits), 'first': report[0],
@@ -253,17 +254,48 @@ def _goal_receipt_rows(receipt, manifest):
     return sorted(rows, key=lambda row: row['seed']), mean
 
 
+def _rescore_rows(rows, built, labels):
+    """Recompute every fold score from its stored priorities with the canonical metric.
+
+    Returns False when any fold lacks priorities (legacy receipt: the score is
+    self-reported and cannot pass the gate). A fold whose priorities cover a
+    different ID set than the manifest split, or whose recomputed score differs
+    from the reported one, is an error.
+    """
+    if not all(isinstance(row.get('priorities'), dict) for row in rows):
+        return False
+    by_seed = {split.seed: split for split in built}
+    for row in rows:
+        split = by_seed[row['seed']]
+        priorities = row['priorities']
+        if set(priorities) != set(split.evaluate):
+            raise ValueError(f"seed {row['seed']}: priorities do not cover exactly "
+                             'the manifest evaluation IDs')
+        policy.validate(priorities)
+        recomputed = metric.evaluate([(pid, labels[pid]) for pid in split.evaluate],
+                              list(priorities.items())).score
+        if not math.isclose(recomputed, row['score'], rel_tol=0, abs_tol=1e-12):
+            raise ValueError(f"seed {row['seed']}: reported score {row['score']} "
+                             f'differs from re-scored {recomputed}')
+    return True
+
+
 def command_gate(args):
     challenger = json.loads(Path(args.challenger).read_text(encoding='utf-8'))
     payload = {'threshold': 0.66, 'passed': False,
                'scope': 'selection-score gate; confirmation, broader validation, '
                         'leakage checks and reproduction remain separate'}
     try:
-        built = protocol.ensure_splits(protocol.load_training())
+        dataset = protocol.load_training()
+        built = protocol.ensure_splits(dataset)
         manifest = protocol.manifest_digest(built)
         rows, mean = _goal_receipt_rows(challenger, manifest)
+        rescored = _rescore_rows(rows, built, dataset.labels)
         payload.update({'challenger_mean': mean, 'repeats': len(rows),
-                        'protocol_digest': manifest})
+                        'protocol_digest': manifest, 'rescored': rescored})
+        if not rescored:
+            payload['problems'] = ['receipt lacks per-fold priorities; fold scores are '
+                                   'self-reported and cannot pass the gate']
         if args.baseline:
             baseline = json.loads(Path(args.baseline).read_text(encoding='utf-8'))
             baseline_rows, _ = _goal_receipt_rows(baseline, manifest)
@@ -273,7 +305,7 @@ def command_gate(args):
             payload['comparison_scope'] = (
                 'Descriptive paired resample statistics only; overlapping splits '
                 'are not independent and these intervals do not decide the gate.')
-        payload['passed'] = mean >= 0.66
+        payload['passed'] = rescored and mean >= 0.66
     except (ValueError, KeyError, TypeError) as error:
         payload['problems'] = [str(error)]
     print(json.dumps(payload, indent=1))
@@ -294,7 +326,7 @@ def command_finetune(args):
     picks = finetune.choose_epochs(result, dataset.labels, _default_policy(args.policy))
     out = args.out or f'artifacts/goal/predictions/{args.name}.json'
     payload = finetune.save_predictions(candidate, result, dataset.labels, out,
-                                        _default_policy(args.policy))
+                                        _default_policy(args.policy), args.protocol)
     print(json.dumps({'result': str(result_path.relative_to(protocol.ROOT)),
                       'wall_seconds': result.get('wall_seconds'),
                       'epochs': payload['epochs']}, indent=1))
@@ -495,11 +527,22 @@ def command_write_submission(args):
     gain = prob = None
     source = ''
     if args.finetune:
-        payload, path = finetune.run_deploy(
-            finetune.FineTune(args.finetune, text=args.text, epochs=args.epoch),
-            args.epoch, force=args.force)
-        gain, prob = payload['test']['gain'], payload['test']['prob']
+        # One full-data fine-tune per seed; a multi-seed bag averages gain/prob.
+        seeds = [int(s) for s in args.seeds.split(',')] if args.seeds else [None]
+        members = []
+        for seed in seeds:
+            extra = {} if seed is None else {'seed': seed}
+            payload, path = finetune.run_deploy(
+                finetune.FineTune(args.finetune, model=args.model, revision=args.revision,
+                                  text=args.text, epochs=args.epoch,
+                                  freeze_layers=args.freeze, **extra),
+                args.epoch, force=args.force)
+            members.append(payload['test'])
+        gain = {i: sum(m['gain'][i] for m in members) / len(members) for i in test_ids}
+        prob = {i: sum(m['prob'][i] for m in members) / len(members) for i in test_ids}
         source = f'finetune:{args.finetune}:e{args.epoch}'
+        if args.seeds:
+            source += f':seeds{args.seeds}'
     if args.candidate:
         candidate = CANDIDATES[args.candidate]
         bundle = runner.build_bundle(use=runner.dense_blocks(candidate),
@@ -568,7 +611,7 @@ def main(argv=None):
 
     manifest = sub.add_parser('manifest', help='build/verify the fixed split manifest')
     manifest.add_argument('--protocol', default='selection',
-                          choices=['selection', 'confirmation'])
+                          choices=protocol.PROTOCOLS)
     manifest.set_defaults(func=command_manifest)
 
     evaluate = sub.add_parser('evaluate', help='score one pre-registered candidate')
@@ -578,7 +621,7 @@ def main(argv=None):
     evaluate.add_argument('--seeds', help='comma separated subset of split seeds')
     evaluate.add_argument('--save-predictions')
     evaluate.add_argument('--protocol', default='selection',
-                          choices=['selection', 'confirmation'])
+                          choices=protocol.PROTOCOLS)
     evaluate.set_defaults(func=command_evaluate)
 
     compare = sub.add_parser('compare', help='paired comparison of two saved runs')
@@ -610,7 +653,7 @@ def main(argv=None):
     tune.add_argument('--out')
     tune.add_argument('--force', action='store_true')
     tune.add_argument('--protocol', default='selection',
-                      choices=['selection', 'confirmation'])
+                      choices=protocol.PROTOCOLS)
     tune.set_defaults(func=command_finetune)
 
     score = sub.add_parser('score-predictions', help='score cached fold predictions')
@@ -619,7 +662,7 @@ def main(argv=None):
     score.add_argument('--policy')
     score.add_argument('--epoch', default='auto')
     score.add_argument('--protocol', default='selection',
-                       choices=['selection', 'confirmation'])
+                       choices=protocol.PROTOCOLS)
     score.add_argument('--tune', action='store_true',
                        help='select policy and epoch on inner rows only')
     score.set_defaults(func=command_score_predictions)
@@ -634,7 +677,7 @@ def main(argv=None):
     nested_blend.add_argument('--finetune', required=True)
     nested_blend.add_argument('--out')
     nested_blend.add_argument('--protocol', default='selection',
-                              choices=['selection', 'confirmation'])
+                              choices=protocol.PROTOCOLS)
     nested_blend.set_defaults(func=command_nested_blend)
 
     nested = sub.add_parser('evaluate-nested', help='nested policy selection on inner rows')
@@ -650,7 +693,7 @@ def main(argv=None):
     blend.add_argument('--policy')
     blend.add_argument('--epoch', default='auto')
     blend.add_argument('--protocol', default='selection',
-                       choices=['selection', 'confirmation'])
+                       choices=protocol.PROTOCOLS)
     blend.add_argument('--out')
     blend.set_defaults(func=command_blend_predictions)
 
@@ -659,6 +702,10 @@ def main(argv=None):
     write.add_argument('--finetune')
     write.add_argument('--epoch', type=int, default=3)
     write.add_argument('--text', default='title', choices=['title', 'title-abstract'])
+    write.add_argument('--model', default=features.BGE_MODEL)
+    write.add_argument('--revision', default=features.BGE_REVISION)
+    write.add_argument('--freeze', type=int, default=6)
+    write.add_argument('--seeds', help='comma-separated fine-tune seeds to average (bag)')
     write.add_argument('--policy')
     write.add_argument('--out', required=True)
     write.add_argument('--force', action='store_true')

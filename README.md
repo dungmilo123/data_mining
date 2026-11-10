@@ -27,7 +27,7 @@ This section is authoritative for current work. The Change 01–11 sections and 
 - No held-out label may inform any model, feature, epoch or threshold choice for its own fold.
 - Preserve normalized-title grouping, the exact metric and immutable original data. Submissions contain exactly the 596 test IDs once each, with finite nonnegative **priorities** and unique positive values; IDs remain strings. Record provenance, license, revision, checksum, seed and commands; never upload automatically.
 - Run one heavy job at a time under the systemd cgroup guard: `MemoryMax=6G`, `MemorySwapMax=0`, `CPUQuota=200%`, `TasksMax=32`, finite `RuntimeMaxSec`, `TimeoutStopSec=5`, and GPU memory fraction at most `0.6`.
-- No external LLM rating inference, pseudo-label generation or prediction pipeline. Explicit exception: published **OpenAlex Topics/Keywords metadata** may be used as metadata.
+- No external LLM/API rating inference, externally generated pseudo-labels or remote prediction-service outputs. **User-approved update: pseudo-label generation is allowed when teacher inference runs entirely local.** Teachers fit only the corresponding inner/outer fitting labels; confidence filters, weights and other model-selection settings remain inner-only. Declare the unlabeled pool, preserve provenance and separate pseudo-labels from original ratings. Visible query/test-pool fitting still follows the conditional transductive rules below. Published **OpenAlex Topics/Keywords metadata** remains explicitly permitted; coding-assistant outputs are not experiment ratings.
 
 ### Transductive use (conditional; official wording unresolved)
 
@@ -43,10 +43,15 @@ This section is authoritative for current work. The Change 01–11 sections and 
 - Selection-20 may develop and tune model hypotheses with attempt logging and explicit adaptive-overfit disclosure: record every scored variant, its hypothesis and outcome, and disclose when choosing among many attempts makes the reported result optimistic. Bug fixes and infrastructure work are not scored attempts. The current search log is `experiments/goal-lessons.md`.
 - `python scripts/goal.py gate --challenger RUN.json [--baseline BASELINE.json]`
   accepts only complete receipts with each fixed seed exactly once, the current
-  selection manifest and a mean consistent with the 20 fold scores. The target
-  is fixed at 0.66 (`--threshold` is no longer a goal-gate option); optional
-  paired intervals are descriptive only. Passing that score gate does not replace
-  confirmation, broader validation, leakage checks or reproduction.
+  selection manifest and a mean consistent with the 20 fold scores. It then
+  re-scores every fold from the receipt's stored per-fold `priorities` with the
+  canonical metric against the manifest split's IDs and labels; a mismatched ID
+  set or score is an error, and a legacy receipt without priorities reports
+  `rescored: false` and cannot pass. `goal.py evaluate` and `score-predictions`
+  receipts store these priorities. The target is fixed at 0.66 (`--threshold`
+  is no longer a goal-gate option); optional paired intervals are descriptive
+  only. Passing that score gate does not replace confirmation, broader
+  validation, leakage checks or reproduction.
 - Freeze the final candidate before confirmation and broader venue-generalization checks; record the confirmation protocol before viewing its results. Historical confirmation used seeds 62–81 (digest `c4fe5c92…`), whose labels have since been viewed: these are not disjoint paper populations, untouched labels or independent observations, and those seed numbers are not a current confirmation lock. Do not calibrate the gate with Public feedback.
 
 ### Historical experiment choices
@@ -1257,6 +1262,44 @@ adapter, use the same systemd limits with `.venv/bin/python scripts/goal_adapter
 --export-predictions artifacts/goal3/adapter-predictions.json`.
 Systemd enforces the deadline even if the terminal client disconnects.
 
+Four screening/diagnostic tools added on 2026-10-30 (all reuse the unchanged
+selection manifest and the fixed policy; none changes the gate):
+
+```bash
+# 5 venue-stratified grouped folds over the 2,494 labelled rows: a screen whose
+# canonical score is NOT comparable to the gate. Use its AUC only.
+uv run --frozen python scripts/goal_screen.py --out artifacts/goal3/screen-clean.json
+
+# scenario-specific score-vs-AUC curve, not a necessary inclusion-AUC requirement
+# fraction curve and the perfect-mask-with-existing-ordering bound
+uv run --frozen python scripts/goal_ceiling.py
+
+# combine already-scored fold-local prediction bundles (no label is read)
+uv run --frozen python scripts/goal_ensemble.py --protocol selection --mode raw \
+  --members frozen-kernel,bge-finetune,tabicl-binary,tabicl-five \
+  --out artifacts/goal3/ensemble4-raw-selection.json
+
+# deployment: fit every labelled row, write test bundles, average, validate
+systemd-run --user --scope --quiet -p MemoryMax=6G -p MemorySwapMax=0 \
+  -p CPUQuota=200% -p TasksMax=32 -p RuntimeMaxSec=900 -p TimeoutStopSec=5 \
+  env OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 \
+  uv run --project runtimes/gpu python scripts/goal_tabular.py --binary \
+  --deploy artifacts/goal3/deploy/tabicl-binary.json
+uv run --project runtimes/gpu python scripts/goal_tabular.py \
+  --deploy artifacts/goal3/deploy/tabicl-five.json
+uv run --project runtimes/gpu python scripts/goal_ensemble_deploy.py
+```
+
+Measured outcome: the four-member equal-weight average is the best point
+estimate on both protocols (0.62280 selection, 0.63529 confirmation) but its
+paired advantage over the deployed 0.75/0.25 fine-tune blend is +0.0017 / +0.0007
+with 13/20 and 11/20 wins, i.e. inside paired noise. `goal_ceiling.py` shows the
+gate needs inclusion AUC ~= 0.905 while the strongest measured family reaches
+0.8035 and the six-member ensemble 0.8129. `artifacts/goal3/submission-ensemble4.csv`
+(SHA-256 `b4cbd773bed657140d59178c1b952344ce2d11728aebd542ac8cf7e7c517423a`, 596
+rows, 393 positive, reproducible byte-for-byte) is a reviewed candidate, **not**
+an upload. The deployed submission is unchanged.
+
 Additional completed controls and their exact scores are in
 `experiments/goal-lessons.md`: binary-first BGE, true RKHS logistic inclusion,
 joint semantic kernels, bibliographic coupling, and a local Qwen4B embedding
@@ -1264,10 +1307,63 @@ swap. None passed the gate. The baseline at the identical 66% policy is recorded
 separately in `artifacts/goal3/frozen-fixed66.json`; do not compare a changed
 representation at 66% against the historical 70% policy as an ablation.
 
-External LLM rating inference, pseudo-label generation and prediction services
-are **not allowed**. The user explicitly permits **published OpenAlex
-Topics/Keywords as metadata**; this does not authorize other external LLM
-outputs as experiment inputs. Coding-assistant models are separate from data.
+2026-11-06 additions (same systemd limits; results in `experiments/goal-lessons.md`,
+none passed the gate):
+
+```bash
+# offline-vs-Public level/composition diagnostic (label-free on test)
+uv run --frozen python artifacts/goal3/offline_public_gap.py
+# typicality residual screen, then TabICL binary with typicality features (GPU)
+uv run --frozen python artifacts/goal3/typicality_screen.py
+runtimes/gpu/.venv/bin/python scripts/goal_tabular.py --binary --typicality \
+  --out artifacts/goal3/tabicl-binary-typ.json
+# per-fold policy chosen on cross-fitted OOF kernel predictions of split.fit
+uv run --frozen python scripts/goal_crossfit_policy.py \
+  --out artifacts/goal3/crossfit-policy.json
+```
+
+Round 3 (`experiments/goal-round3.md`): a second, test-like instrument and a
+registered "better than deployed" rule. `shift20` (seeds 100–119) keeps the venue
+quotas and matches each venue's year mix to the visible test metadata. The user
+confirmed on 2026-11-06 that unsupervised use of test metadata is valid for this
+competition; round-3 transductive steps use titles/venue/year only, never labels.
+
+```bash
+uv run --frozen python scripts/goal.py manifest --protocol shift   # artifacts/goal/shift-splits.json
+sh scripts/goal_round3_baselines.sh      # kernel, incumbent, ft-title, TabICL on shift20
+sh scripts/goal_round3_chain.sh          # 2a shift weights, 4a self-training, 2b no-year TabICL, 3a seeds
+sh scripts/goal_round3_chain_4b.sh       # 4b SimCSE adaptation on all titles + ft-title recipe
+sh scripts/goal_round3_chain_3b.sh       # 3b bge-large fine-tune, six trainable layers
+uv run --frozen python scripts/goal_decision.py --challenger 3a-ft-bag3 \
+  --out artifacts/goal4/decision-3a-ft-bag3.json   # paired vs deployed on both instruments
+```
+
+No round-3 challenger met the rule (best: 3-seed fine-tune bag, +0.0010 / +0.0013);
+its CSV (`artifacts/goal4/submission-3a-ft-bag3.csv`, `a4bf8dc3…`) scored a
+user-reported Public 0.66408 versus 0.66989 for the deployed CSV, which remains
+the selected submission.
+
+Round 4 (`experiments/goal-round4.md`): Qwen3-Embedding-4B QLoRA member, one
+guarded service and one worker process per fold (a single process ran out of GPU
+memory on its second fold under the 0.6 cap). `goal_binary.py` now accepts
+`--protocol shift` and defaults to `--memory-fraction 0.6`.
+
+```bash
+sh scripts/goal_round4_chain.sh   # per-fold runs + scripts/goal_round4_merge.py; selection20, then shift20
+uv run --frozen python scripts/goal_decision.py --challenger 5b-qwen4-bge --protocols selection \
+  --out artifacts/goal4/decision-5b-qwen4-bge-selection.json
+```
+
+Rejected on selection20 (5a −0.0020, 5b +0.0001 vs deployed); its shift20 pass was
+stopped because the rule outcome was already fixed. The deployed CSV is unchanged.
+
+External LLM/API rating inference, externally generated pseudo-labels and remote
+prediction-service outputs remain **not allowed**. The user now explicitly permits
+**local-only pseudo-label generation**, with fold-local teachers, inner-only
+confidence/weight selection and declared unlabeled populations. This does not
+relax held-out-label, grouping, provenance or conditional query-pool restrictions.
+**Published OpenAlex Topics/Keywords** remain permitted metadata. Coding-assistant
+outputs remain separate from experiment data.
 
 The implemented reference extractor, `scripts/goal_references.py`, uses only
 confirmed identities from the already-frozen Change 05 OpenAlex snapshot
@@ -1594,7 +1690,7 @@ the ~51% abstract pilot establish that richer metadata or abstracts cannot help.
 Further label-blind OpenAlex and original-publisher recovery has run and produced
 separate verified corpora; frozen model inputs were not overwritten.
 
-### Joint relative-rating cross-encoder (implemented; title pilots complete)
+### Joint relative-rating cross-encoder (implemented; four matched pilots complete)
 
 Next architectural hypothesis: a locally fine-tuned pretrained Transformer
 jointly processes query/reference text, then predicts relative grade logits
@@ -1610,9 +1706,13 @@ Peak process RSS was 1,721,176 KiB; CUDA allocated/reserved peaks were
 990,060,032/1,444,937,728 bytes, with no swap. Proper six-epoch title-only
 rated/fixed-origin pilots scored 0.61909840/0.61736347 on seeds 42–43;
 both underperform the paired frozen reference 0.62909207. Their inner-selected
-epochs were 4/4 and 5/4. Richer-text pilots use the same architecture and
-384-token pair limit with the separately frozen corpus-v4. No cross-encoder
-has fixed20 evidence; the title result does not establish abstract utility.
+epochs were 4/4 and 5/4. Matched richer-text rated/fixed-origin pilots scored
+0.61267289/0.61110714 using the same 384-token pair limit and frozen corpus-v4;
+inner-selected epochs were 6/3 and 4/4. None justifies promotion to fixed20.
+`pair-complete-diagnostics.json` reports same-paper covered/missing and
+venue/year errors; incomplete, non-random coverage is not a source-wide verdict.
+The integrated affected suite passed 251 tests; actual CUDA pilots verified
+the training/refit path. No cross-encoder has fixed20 qualification.
 
 The public metadata acquirer now supports `--openalex-route title` and
 `--openalex-route work-id --references artifacts/goal3/references.json`.
@@ -1677,3 +1777,91 @@ Source commit `1640b5fa…` plus the 15-file working-tree source snapshot
 `artifacts/goal3/source-snapshots/53da5a187933ac8c3935a3e2a3c7d43746b7754858e096261b7642c88be7e53e/`
 preserve the implementation beyond that older commit. Existing pair pilots
 retain corpus-v4; no score is attributed to v5 before a model run uses it.
+
+### Autoregressive slate decoder (initial pilots completed; rejected)
+
+`scripts/goal_slate.py` learns an ordered paper selection plus STOP, rather
+than attaching a fixed top-fraction policy to pointwise scores. The local
+pointer/GRU decoder uses the existing frozen title views and fold-fit-only
+venue/year scaling. Teacher actions are derived only from fitting-episode
+ratings and the canonical metric; they are not external/pseudo researcher
+ratings. The self-critical mode additionally trains on sampled-versus-greedy
+canonical reward, with an identical imitation-only decoder as its control.
+Both validation epoch selection and fresh full-fit refits preserve the existing
+normalized-title and held-out-label boundaries.
+
+Sixty-nine focused tests passed in the actual PyTorch runtime. The real
+two-epoch seed-42 CUDA smoke exercised teacher and policy-gradient backward
+passes, inner selection and fresh full refit: score 0.46863823, 104/298 selected,
+15.39 s elapsed, peak RSS 1,679,644 KiB, zero swaps, full-fit CUDA reserved
+268,435,456 bytes. This is infrastructure evidence, not a competitive pilot.
+The proper 20-epoch/eight-episode pilots ran **sequentially** under the same
+cgroup/GPU guard. Self-critical/imitation means were 0.28149306/0.30482055,
+with only 34/43 and 36/52 papers selected in the two splits. Recall collapsed;
+neither is promoted to fixed20. These commands reproduce the historical run
+only after restoring its scored source snapshot below:
+
+```bash
+.venv/bin/python scripts/goal_slate.py --seeds 42,43 --epochs 20 \
+  --episodes 8 --warmup-epochs 5 --mode self-critical \
+  --out artifacts/goal3/slate-self-critical-pilot.json
+.venv/bin/python scripts/goal_slate.py --seeds 42,43 --epochs 20 \
+  --episodes 8 --warmup-epochs 5 --mode imitation \
+  --out artifacts/goal3/slate-imitation-pilot.json
+```
+
+Source SHA `e67eb1a964585055b52a1e87208087fb2c8aef8b986bcb28d0ebf96b6080f706`;
+all 16 recorded source files were checksum-verified and snapshotted under
+`artifacts/goal3/source-snapshots/` before the pilot. Receipts contain actual
+slates/priorities, not fabricated probability forecasts. Local pseudo-labeling
+is separately permitted by the latest user update but is not used in these runs.
+
+#### Factorized continue/STOP correction (implemented; matched pilots rejected)
+
+The flat-action model above is historical, not the current decoder.
+The current law separates a Bernoulli continue/STOP decision from conditional
+paper selection: STOP compares its energy with the best remaining paper,
+independent of the number of tied alternatives. Teacher grade-mass losses and
+stochastic trajectories use this same law; hierarchical greedy retains the
+original energy decision. No forced count, threshold or fraction is added.
+
+Seventy-one focused tests and the actual teacher/self-critical CUDA smoke
+passed. The two-epoch seed-42 smoke scored 0.56892232 with 255/298 selected;
+it is not gate evidence. Source snapshot:
+`0a07e54cd4fcf891e503551f15b16cd53cc19913b47186ee1d894bfa310ad5f3`.
+The unchanged 20-epoch/eight-episode/five-warmup matched pilots completed
+sequentially on seeds 42/43 under the mandatory resource guards. Both scored
+0.40616552 mean, with 72/91 selected; inner selection chose epoch 1 in both
+modes, before policy-gradient training, so their chosen refits are identical.
+Their receipts are `slate-factorized-self-critical-pilot.json` and
+`slate-factorized-imitation-pilot.json` under `artifacts/goal3/`.
+The matched frozen control is 0.62909207. No promotion, corrected fixed20
+qualification or submission replacement is claimed. The source family is not
+declared exhausted; further small changes need a new strong hypothesis.
+
+### Local instruction-conditioned teacher (registered; not yet piloted)
+
+The next architecture reads each query title jointly with twelve nearest
+fitting-only rated reference titles in a frozen instruction model. It tests
+textual preference semantics, rather than another small embedding head.
+Registered model: `Qwen/Qwen3-4B-Instruct-2507`,
+revision `cdbee75f17c01a7cc42f958dc650907174af0554`, Apache-2.0,
+NF4 double-quantized local inference. Model-card benchmark/LLM-judge results
+are not model-selection evidence. The matched neutral-rating control keeps
+the same context titles but replaces every reference rating with 3.
+
+Implementation is underway; **no teacher score, distillation result or gate
+claim exists yet**. The isolated `runtimes/local_teacher` dependency environment
+is installed, leaving `runtimes/gpu` unchanged. Public-weight acquisition is
+separate from offline prediction, uses pinned remote LFS/Git checksums and
+does not upload paper data or query an inference endpoint.
+
+The planned seed-42/43 pilot chooses selection fraction and ordering weight
+only on inner validation, then conditions on full-outer-fit references before
+outer scoring. Normalized-title grouping and original partitions remain
+unchanged. Query predictions will not be fitted back into a student in this
+pilot; any later pseudo-label training population requires a separate declared
+recipe. Resource guards remain one heavyweight service, 6G RAM/no swap,
+200% CPU, 32 tasks, finite deadline and GPU fraction <=0.6.
+Exact preregistration and provenance links are in `experiments/goal-lessons.md`.
+

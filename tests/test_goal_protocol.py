@@ -47,6 +47,17 @@ class ProtocolTests(unittest.TestCase):
         again = protocol.build_splits(self.dataset, seeds=(42, 43))
         self.assertEqual(protocol.manifest_digest(again), protocol.manifest_digest(self.splits))
 
+    def test_shift_splits_match_test_venue_year_mix(self):
+        quotas = protocol.shift_quotas()
+        self.assertEqual(sum(quotas.values()), 298)
+        for venue, total in protocol.QUOTAS.items():
+            self.assertEqual(sum(n for cell, n in quotas.items()
+                                 if cell.split('|')[0] == venue), total)
+        built = protocol.build_splits(self.dataset, seeds=(100,), protocol_name='shift')
+        protocol.verify_splits(self.dataset, built, 'shift')  # raises on cell mismatch
+        with self.assertRaises(ValueError):
+            protocol.verify_splits(self.dataset, self.splits, 'shift')
+
 
 class PolicyTests(unittest.TestCase):
     def setUp(self):

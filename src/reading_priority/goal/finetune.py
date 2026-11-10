@@ -218,9 +218,11 @@ def tune_from_inner(payload, labels, grid=None):
     return best_point, best_mean, selections
 
 
-def save_predictions(candidate, result, labels, path, chosen=policy.Policy()):
+def save_predictions(candidate, result, labels, path, chosen=policy.Policy(),
+                     protocol_name='selection'):
     picked = predictions(result, labels, chosen)
-    payload = {'candidate': candidate.name, 'digest': candidate.digest(),
+    payload = {'candidate': candidate.name, 'digest': candidate.digest(protocol_name),
+               'protocol': protocol_name,
                'hyper': candidate.hyper(), 'text': candidate.text,
                'epochs': [{'seed': k, 'epoch': v['epoch'],
                            'inner_score': v['inner_score']} for k, v in

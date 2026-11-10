@@ -475,7 +475,7 @@ def _summarize(folds, entries, labels, chosen):
 
 
 def run(encoder, dataset=None, built=None, seeds=None, protocol_name='selection',
-        force=False, memory_fraction=0.7, threads=2, chosen=None, out=None):
+        force=False, memory_fraction=0.6, threads=2, chosen=None, out=None):
     """Fit every requested fold, resume valid caches, and summarize the run."""
     dataset = protocol.load_training() if dataset is None else dataset
     all_splits = (protocol.ensure_splits(dataset, protocol_name)

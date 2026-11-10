@@ -354,9 +354,9 @@ def run_candidate(candidate, bundle, splits, chosen=policy.Policy()):
     rows = []
     for split in splits:
         gain, prob = predict(candidate, bundle, split)
-        _, metrics = score_rows(candidate.name, gain, prob, split.evaluate,
-                                bundle.labels, chosen)
-        rows.append({'seed': split.seed, **metrics})
+        priorities, metrics = score_rows(candidate.name, gain, prob, split.evaluate,
+                                         bundle.labels, chosen)
+        rows.append({'seed': split.seed, **metrics, 'priorities': priorities})
     return _result(candidate.name, rows, chosen)
 
 
@@ -364,9 +364,9 @@ def score_predictions(name, splits, prediction_map, labels, chosen=policy.Policy
     rows = []
     for split in splits:
         cached = prediction_map[str(split.seed)]
-        _, metrics = score_rows(name, cached['gain'], cached['prob'], split.evaluate,
-                                labels, chosen)
-        rows.append({'seed': split.seed, **metrics})
+        priorities, metrics = score_rows(name, cached['gain'], cached['prob'],
+                                         split.evaluate, labels, chosen)
+        rows.append({'seed': split.seed, **metrics, 'priorities': priorities})
     return _result(name, rows, chosen)
 
 

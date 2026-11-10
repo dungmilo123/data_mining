@@ -144,6 +144,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     request = json.loads(Path(args.request).read_text(encoding='utf-8'))
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    if device.type == 'cuda':
+        # Workstation guard: at most 60% of GPU memory (does not change numerics).
+        torch.cuda.set_per_process_memory_fraction(0.6)
     texts = request['texts']
     labels = request['labels']
     started = time.time()

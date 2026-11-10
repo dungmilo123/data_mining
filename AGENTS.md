@@ -48,11 +48,19 @@ Separate these authorities in code comments, decisions and reports:
 - Record external data/model provenance, licensing, revision/checksum,
   source/title fingerprints, dependencies, seed, configuration, outputs and exact
   commands. Preserve the selected CSV hash and source commit for reproduction.
-- External LLM rating inference, pseudo-label generation and prediction-service
-  outputs are forbidden as pipeline inputs or model-selection evidence.
-  **User-approved exception:** published OpenAlex Topics/Keywords may be used as
-  metadata. This does not authorize LLM queries for researcher ratings.
-  Coding-assistant models are separate from experiment data.
+- External LLM/API rating inference, externally generated pseudo-labels and
+  remote prediction-service outputs remain forbidden as pipeline inputs or
+  model-selection evidence. **User-approved update: locally generated
+  pseudo-labels are permitted, with teacher inference entirely local.**
+  For every inner/outer stage, supervised teachers and transformations may fit
+  only that stage's fitting labels; choose confidence filters, pseudo-label
+  weights, epochs and policies within inner validation, never its outer truths.
+  Declare the unlabeled population, record teacher/data provenance and keep
+  pseudo-labels distinct from researcher ratings without changing original data.
+  Use of visible query/test pools still follows the conditional transductive
+  rules below; this permission does not waive those conditions or grouping.
+  **Published OpenAlex Topics/Keywords** remain an approved metadata source.
+  Coding-assistant outputs are not a source of experiment ratings.
 - Never upload to Kaggle automatically. Present candidate, offline evidence and
   risks for human review; an upload requires explicit direction.
 - Prevent another terminal/host OOM: **one heavyweight job at a time**, isolated
