@@ -1,0 +1,27 @@
+{
+  "method": "rank-ft-minilm_ensemble",
+  "version": "v3a",
+  "description": "v1 ensemble (ridge, svr, knn, logit) + all-MiniLM-L6-v2 fine-tuned with a gain-weighted pairwise ranking loss on '<venue> | <title>' (calibrated to the label scale) at weight 2.5",
+  "weights": {
+    "ridge": 1.0,
+    "svr": 0.5,
+    "knn": 0.5,
+    "logit": 0.5,
+    "ft_rank": 2.5
+  },
+  "rank_components": {
+    "ft_rank": {
+      "model": "sentence-transformers/all-MiniLM-L6-v2",
+      "seed_offset": 0,
+      "boundary": 0.0,
+      "text": "venue"
+    }
+  },
+  "calibration": "crossfit.calibrate_oof (OOF) / crossfit.calibrate_test (test)",
+  "cutoff": "baseline.best_cutoff on the full 5-fold OOF blend (seed 42); non-papers pushed down by baseline.combine",
+  "seed": 42,
+  "n_folds": 5,
+  "output": "rank-ft-minilm_ensemble.csv",
+  "legacy_name": "submission_v3a.csv",
+  "expected_md5": "8594aa09088733a40d5db5ac42bcc5a3"
+}

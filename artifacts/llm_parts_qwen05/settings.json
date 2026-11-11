@@ -1,0 +1,31 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "questions": [
+    "Is this paper about machine learning?",
+    "Does this paper use neural networks or deep learning?",
+    "Is this paper about explainable or interpretable AI?",
+    "Is this paper about answer set programming?",
+    "Is this paper about probabilistic reasoning or uncertainty?",
+    "Is this paper about large language models?",
+    "Is this paper about knowledge representation or ontologies?",
+    "Is this paper about formal verification or model checking?",
+    "Is this paper mainly theoretical, with proofs and complexity results?",
+    "Does this paper present a software tool or system?",
+    "Is this paper about logic programming?",
+    "Is this paper about automata, games, or temporal logic?",
+    "Is this paper about type theory, lambda calculus, or category theory?",
+    "Is this paper about SAT or SMT solving?",
+    "Is this paper about planning, agents, or reinforcement learning?",
+    "Is this paper about neuro-symbolic AI?",
+    "Is this paper relevant to practical applications of AI?",
+    "Would a machine learning researcher find this paper interesting?"
+  ],
+  "system": "You are an expert in computer science research.",
+  "answers": [
+    "Yes",
+    "No"
+  ],
+  "dtype": "float32",
+  "n_rows": 3090,
+  "chunk": 64
+}

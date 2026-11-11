@@ -1,0 +1,65 @@
+# Same rules as the reference repo (ref_dm), plus the project-specific block at the end.
+
+# Python environment and bytecode
+.venv/
+__pycache__/
+*.py[cod]
+.python-version
+
+# Build / packaging
+build/
+dist/
+*.egg-info/
+
+# Test, lint and type-check caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Tooling / editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.agents/skills
+.opencode/
+openspec/
+
+# Secrets (e.g. Kaggle credentials)
+.env
+kaggle.json
+
+# Logs
+*.log
+
+# Regenerable heavy artifacts: embedding caches and model weights.
+# Small evidence files under artifacts/ (oof/*_meta.json, settings.json, eval json)
+# stay tracked for reproduction.
+artifacts/**/embeddings/
+*.npz
+*.npy
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.ckpt
+*.pkl
+
+# --- Project-specific ---
+# AI-assistant session files (local only)
+.claude/
+handoff.md
+desktop.ini
+# Submission CSVs live only in _submited_container/<method>/ (policy.md); CSVs written
+# into artifacts/ are experiment outputs or re-runs, not submissions.
+artifacts/**/*.csv
+# Scratch caches of clean re-runs (DM_ARTIFACTS=artifacts_<name>); results are recorded in each
+# container's score.json ("reproduction").
+artifacts_*/
+# Earlier Kaggle uploads named by public score (unrecorded runs, not reproducible)
+submissions/
