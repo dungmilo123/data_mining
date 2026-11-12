@@ -1,0 +1,17 @@
+{
+ "model": "Qwen/Qwen3-Embedding-4B",
+ "field": "title",
+ "prompt": null,
+ "precision": "fp16",
+ "load_4bit": false,
+ "batch_size": 32,
+ "normalize": true,
+ "shape": [
+  3090,
+  2560
+ ],
+ "seconds": 222,
+ "device": "cuda",
+ "peak_gpu_gb": 7.75,
+ "gpu": "Tesla T4"
+}

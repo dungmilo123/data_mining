@@ -1,0 +1,66 @@
+{
+ "fold0": {
+  "spearman": 0.6005,
+  "auc": 0.7837,
+  "pairs_per_batch": 91.416,
+  "empty_batches": 0,
+  "nonfinite_losses": 0,
+  "peak_rss_mb": 4638.8,
+  "peak_gpu_gb": 12.03,
+  "seconds": 189
+ },
+ "fold1": {
+  "spearman": 0.6541,
+  "auc": 0.8162,
+  "pairs_per_batch": 91.264,
+  "empty_batches": 0,
+  "nonfinite_losses": 0,
+  "peak_rss_mb": 7003.8,
+  "peak_gpu_gb": 12.03,
+  "seconds": 180
+ },
+ "fold2": {
+  "spearman": 0.6557,
+  "auc": 0.818,
+  "pairs_per_batch": 90.89333333333333,
+  "empty_batches": 0,
+  "nonfinite_losses": 0,
+  "peak_rss_mb": 7058.3,
+  "peak_gpu_gb": 12.03,
+  "seconds": 180
+ },
+ "fold3": {
+  "spearman": 0.6327,
+  "auc": 0.8194,
+  "pairs_per_batch": 91.248,
+  "empty_batches": 0,
+  "nonfinite_losses": 0,
+  "peak_rss_mb": 7064.2,
+  "peak_gpu_gb": 12.03,
+  "seconds": 179
+ },
+ "fold4": {
+  "spearman": 0.6475,
+  "auc": 0.8213,
+  "pairs_per_batch": 90.94933333333333,
+  "empty_batches": 0,
+  "nonfinite_losses": 0,
+  "peak_rss_mb": 7361.0,
+  "peak_gpu_gb": 12.03,
+  "seconds": 179
+ },
+ "oof_zscored": {
+  "spearman": 0.6299,
+  "auc": 0.808
+ },
+ "test": {
+  "pairs_per_batch": 91.2051282051282,
+  "empty_batches": 0,
+  "nonfinite_losses": 0,
+  "peak_rss_mb": 4590.9,
+  "peak_gpu_gb": 12.03,
+  "seconds": 225,
+  "sd": 1.366334554988588,
+  "n": 596
+ }
+}

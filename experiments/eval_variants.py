@@ -13,6 +13,10 @@ Configurations, for every component name V given on the command line:
     --add V:W        v3a plus V at weight W (ft_rank stays at 2.5; repeatable)
 Weights of the same component are summed, so a configuration that names ft_rank twice equals v3a.
 
+--ref v3c: the reference is v3c instead (ft_rank, ft_rank_s100, ft_rank_bges at 2.5 / 3 each, as
+_submited_container/rank-ft-3avg_ensemble); then V+v3c = V 1.25 + the three at 1.25 / 3 each,
+--add V:W = v3c plus V at weight W, and the bootstrap differences are vs v3c. Default: --ref v3a (unchanged).
+
 A component name with the suffix ".raw" (e.g. ft_setfit.raw) loads artifacts/oof/<name>_oof.npy
 without calibration, for components already on the 1-5 label scale (e.g. experiments/exp_setfit.py).
 
@@ -24,6 +28,7 @@ file, a retrained component gets a new one). --boot 0 skips the bootstrap.
 
 Usage:  uv run --frozen python experiments/eval_variants.py ft_rank_b2 ft_rank_bges [--combo ft_rank,ft_rank_b2] [--boot N]
         uv run --frozen python experiments/eval_variants.py --add ft_setfit.raw:1.0 --add ft_setfit:1.0
+        uv run --frozen python experiments/eval_variants.py --ref v3c --add ft_llm_q06full:1.0 --boot 100
 """
 import argparse
 import hashlib
@@ -42,6 +47,9 @@ SEED = E.SEED
 REF = "ft_rank"
 W_RANK = 2.5
 RAW = ".raw"  # name suffix: component used as stored (label scale), no calibrate_oof
+# Reference blends (--ref): ranking parts added to the v1 weights.
+REFS = {"v3a": [(REF, W_RANK)],
+        "v3c": [(n, W_RANK / 3) for n in ("ft_rank", "ft_rank_s100", "ft_rank_bges")]}
 
 
 def config(c, parts):
@@ -106,15 +114,20 @@ def main():
     ap.add_argument("--combo", action="append", default=[], help="a,b,c: averaged at total weight 2.5")
     ap.add_argument("--add", action="append", default=[], help="NAME:W: v3a plus NAME at weight W")
     ap.add_argument("--boot", type=int, default=100, help="bootstrap resamples (0 = off)")
+    ap.add_argument("--ref", choices=sorted(REFS), default="v3a", help="reference blend (default v3a)")
     args = ap.parse_args()
 
     t0 = time.time()
     c = E.load_rank()  # OOF cache + calibrated ft_rank
-    configs = [("v3a", [(REF, W_RANK)])]
+    ref, ref_parts = args.ref, REFS[args.ref]
+    for n, _ in ref_parts:
+        add_component(c, n)
+    ref_tag = REF if ref == "v3a" else ref  # label of the half-half configs (v3a: unchanged "V+ft_rank")
+    configs = [(ref, ref_parts)]
     for n in args.names:
         add_component(c, n)
         configs.append((n, [(n, W_RANK)]))
-        configs.append((f"{n}+{REF}", [(n, W_RANK / 2), (REF, W_RANK / 2)]))
+        configs.append((f"{n}+{ref_tag}", [(n, W_RANK / 2)] + [(m, wt / 2) for m, wt in ref_parts]))
     for combo in args.combo:
         names = [n for n in combo.split(",") if n]
         for n in names:
@@ -129,18 +142,18 @@ def main():
         if not n:
             sys.exit(f"ERROR: --add {spec}: expected NAME:W (W a number, e.g. ft_rank_s100:1.0)")
         add_component(c, n)
-        configs.append((f"v3a+{n}@{w:g}", [(REF, W_RANK), (n, w)]))
+        configs.append((f"{ref}+{n}@{w:g}", ref_parts + [(n, w)]))
 
     preds = score_table(c, configs)
 
     if args.boot > 0 and len(configs) > 1:
         print(f"\npaired bootstrap within folds, {args.boot} resamples (cutoff re-tuned on each):", flush=True)
-        ref = boot_scores(preds["v3a"], c, args.boot)
-        print(f"  {'v3a':<28} mean={ref.mean():.4f}  sd={ref.std(ddof=1) if len(ref) > 1 else 0:.4f}")
+        base = boot_scores(preds[ref], c, args.boot)
+        print(f"  {ref:<28} mean={base.mean():.4f}  sd={base.std(ddof=1) if len(base) > 1 else 0:.4f}")
         for label, _ in configs[1:]:
-            d = boot_scores(preds[label], c, args.boot) - ref
+            d = boot_scores(preds[label], c, args.boot) - base
             sd = d.std(ddof=1) if len(d) > 1 else 0.0
-            print(f"  {label:<28} diff vs v3a: mean={d.mean():+.4f} +- {sd:.4f}  "
+            print(f"  {label:<28} diff vs {ref}: mean={d.mean():+.4f} +- {sd:.4f}  "
                   f"wins {(d > 0).mean():.1%} (ties {(d == 0).mean():.1%})", flush=True)
     print(f"done ({time.time() - t0:.0f}s)")
 

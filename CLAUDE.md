@@ -184,6 +184,24 @@ commit messages carry no AI co-author line, and nothing is pushed unless the use
   all signals) 0.6617, bootstrap vs v3c +0.0006 ± 0.0033 (wins 62%): noise. So the citation graph carries
   the same topic signal as the title, not new information. Citation counts do not predict the rating
   (Spearman −0.03).
+- Large LLM encoders on a Colab T4 (2026-11-12; `experiments/gpu_embed.py`, `gpu_llm_rank.py`, local
+  scoring with `exp_emb.py` and `eval_variants.py --ref v3c`; same folds and seeds; notebook
+  `notebooks/colab_gpu_llm.ipynb` from `scripts/build_gpu_notebook.py`). All vs v3c 0.6604, bootstrap
+  100 resamples, candidates picked on the same rows (optimistic):
+  - frozen Qwen3-Embedding-4B / 8B (4-bit) title embeddings: SVR alone 0.6443 / 0.6414; added to v3c
+    at best +0.0006 (4B, bootstrap +0.0004 ± 0.0031) and ≤ 0 (8B). No gain.
+  - Qwen3-Embedding-0.6B full ranking fine-tune (`ft_llm_q06full`): OOF Spearman 0.631; added to v3c
+    −0.0001 ± 0.0026. No gain.
+  - Qwen3-Embedding-4B QLoRA r=16 ranking fine-tune (`ft_llm_q4b_qlora16`, ~50 min OOF + 12 min test,
+    4.3 GB GPU): best single title model (OOF Spearman 0.659 vs MiniLM 0.639; z-scored 0.660).
+    Added to v3c at 1.0: 0.6612, blend Spearman 0.672, bootstrap +0.0013 ± 0.0025 (wins 72%); as 4th
+    member of the v3c average: 0.6618, AUC 0.8271, bootstrap +0.0007 ± 0.0026 (wins 67%). The ranking
+    improves, the score stays within noise.
+- **Colab CLI:** `colab` (google-colab-cli 0.7.5, `~/.local/bin/colab.exe`, user logged in with
+  oauth2) works from this Windows machine although the README lists Linux/macOS only; a free-tier
+  T4 can be allocated. `colab new -s dm --gpu T4` → `colab upload/exec/download` → `colab stop -s dm`
+  (always stop). In Git Bash set `MSYS_NO_PATHCONV=1` for remote `/content/...` paths; run long jobs
+  with `nohup` on the VM and poll; never print URLs containing `colab-runtime-proxy-token`.
 - v3c (main submission since 2026-11-11; v3a is the fallback): `_submited_container/rank-ft-3avg_ensemble/`
   = v3a with ft_rank replaced by the average of ft_rank, ft_rank_s100, ft_rank_bges (each calibrated,
   2.5/3 each). Cross-fit 0.6604; 355 positive (59.6%); vs v3a: Spearman 0.985, 349 shared
