@@ -64,6 +64,7 @@ container scores were re-run (2026-11-11, uv environment, `run.py score`).
 | 2026-11-11 | `v3c-plus-more` | Adding the MSE fine-tune, b2 or SetFit to the v3c average | 0.6592–0.6595 | −0.0005 to −0.0002 | — | dropped | — |
 | 2026-11-11 | `title-abstract-ridge` | Title + abstract MiniLM embedding as an extra Ridge on v3c (partial Spearman −0.007) | 0.6610 | +0.0013 | — | dropped (+0.0006 vs v3c, noise) | — |
 | 2026-11-11 | `rank-ft-more-seeds` | MiniLM ×4 seeds / bge-small ×2 seeds / all 6 averaged (bootstrap vs v3a +0.0002 ± 0.0028, wins 53%) | 0.6559 / 0.6544 / 0.6589 | −0.0038 / −0.0053 / −0.0008 | — | dropped (blend Spearman up, score not) | — |
+| 2026-11-12 | `s2-citation-graph` | Semantic Scholar metadata as new information (91–93% of rows resolved): citation counts, in-corpus citation-graph label propagation, bibliographic coupling / co-citation kNN, S2 author-id target encoding, `specter_v2` Ridge, fields of study; each added to v3c, plus Ridge/GBM stackers | 0.6617 (best: GBM stacker) | +0.0013 | — | dropped (bootstrap vs v3c +0.0006 ± 0.0033, wins 62%; every single signal lowers the score at every weight; partial Spearman given v3c ≤ 0.06, noise band ±0.04) | — |
 
 The Public cell of the v3c row was filled on 2026-11-11 from user feedback (not used for tuning).
 

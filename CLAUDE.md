@@ -51,7 +51,8 @@ required files). Every method tried: `method-log.md` (append-only). Overview and
 Python 3.12 via uv (`pyproject.toml` with `requires-python = ">=3.12,<3.13"`, `uv.lock`; CPU torch;
 a local `.python-version` is git-ignored and not needed). Install with
 `uv sync --frozen`; run everything as `uv run --frozen python ...`. The local GTX 1050 is not
-supported by torch, so everything runs on CPU. There is no linter or git repo yet.
+supported by torch, so everything runs on CPU. There is no linter. Git: the team repo is private;
+commit messages carry no AI co-author line, and nothing is pushed unless the user asks.
 - Tests (no training, ~30 s): `uv run --frozen python -m unittest discover -s tests -t . -v`
   (shared tests + every container's `tests/`); one container:
   `... discover -s _submited_container/<method>/tests -v`.
@@ -174,6 +175,15 @@ supported by torch, so everything runs on CPU. There is no linter or git repo ye
     --seed-offset 100`): MiniLM ×4 avg. 0.6559, bge-small ×2 0.6544, all 6 0.6589 (bootstrap vs v3a
     +0.0002 ± 0.0028, wins 53%). Blend Spearman 0.6609 → 0.6655, score not: ±0.004 between near-identical
     rankings is cutoff noise, so v3a, v3c and these averages are statistically indistinguishable.
+- Semantic Scholar metadata (2026-11-12; `experiments/fetch_s2.py` → `artifacts/s2/`, then
+  `experiments/exp_s2.py`; public external data, offline test only): 91–93% of rows resolved, references
+  for 43–48%, `specter_v2` for 83%. Alone, the label-derived graph signals look strong (Spearman:
+  bibliographic-coupling kNN 0.39, in-corpus citation neighbours 0.36, S2-author encoding 0.33,
+  `specter_v2` Ridge 0.48), but given the v3c blend nothing is left: partial Spearman ≤ 0.06 (noise band
+  ±0.04), and every signal lowers the cross-fit score at every weight tried. Best stacker (GBM on v3c +
+  all signals) 0.6617, bootstrap vs v3c +0.0006 ± 0.0033 (wins 62%): noise. So the citation graph carries
+  the same topic signal as the title, not new information. Citation counts do not predict the rating
+  (Spearman −0.03).
 - v3c (main submission since 2026-11-11; v3a is the fallback): `_submited_container/rank-ft-3avg_ensemble/`
   = v3a with ft_rank replaced by the average of ft_rank, ft_rank_s100, ft_rank_bges (each calibrated,
   2.5/3 each). Cross-fit 0.6604; 355 positive (59.6%); vs v3a: Spearman 0.985, 349 shared

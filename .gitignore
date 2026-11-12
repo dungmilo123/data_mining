@@ -58,6 +58,8 @@ desktop.ini
 # Submission CSVs live only in _submited_container/<method>/ (policy.md); CSVs written
 # into artifacts/ are experiment outputs or re-runs, not submissions.
 artifacts/**/*.csv
+# Semantic Scholar download (about 55 MB of raw JSON); rebuilt by experiments/fetch_s2.py.
+artifacts/s2/
 # Scratch caches of clean re-runs (DM_ARTIFACTS=artifacts_<name>); results are recorded in each
 # container's score.json ("reproduction").
 artifacts_*/
