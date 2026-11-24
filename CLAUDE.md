@@ -230,6 +230,11 @@ commit messages carry no AI co-author line, and nothing is pushed unless the use
   - semi-supervised LabelSpreading (kNN k=10 over train + test titles, fold labels hidden) on bge-large / MiniLM
     and SVR on cached gte-large (`exp_semisup.py`): partial Spearman ≤ +0.022 (noise ±0.039), best blend 0.6621
     (+lspread_minilm@0.5, worse on 2 folds). No gain.
+  - fold-seed robustness (2026-11-25, `experiments/multiseed_folds.py prepare --fold-seed S` with `DM_ARTIFACTS` per
+    split, baseline + 4 ranking fine-tunes retrained on Colab for StratifiedKFold random_state 1 and 2): cross-fit
+    (42 / 1 / 2) v3a 0.6597 / 0.6561 / 0.6565, v3c 0.6604 / 0.6576 / 0.6568, v3c + bgel_f12@1 0.6620 / 0.6600 / 0.6577.
+    v3c ≥ v3a on all three splits (mean +0.0009, corrected t 0.71) and + bgel_f12 ≥ v3c on all three (+0.0017,
+    corrected t 1.08): consistent sign, still noise, below the +0.005 bar. v3c stays main.
   - Local RAM: the user asked (2026-11-24) to keep at least 1 GB free while training; fine-tunes go to Colab.
 - **Colab CLI:** `colab` (google-colab-cli 0.7.5, `~/.local/bin/colab.exe`, user logged in with
   oauth2) works from this Windows machine although the README lists Linux/macOS only; a free-tier
