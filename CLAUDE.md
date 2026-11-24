@@ -197,6 +197,18 @@ commit messages carry no AI co-author line, and nothing is pushed unless the use
     Added to v3c at 1.0: 0.6612, blend Spearman 0.672, bootstrap +0.0013 ± 0.0025 (wins 72%); as 4th
     member of the v3c average: 0.6618, AUC 0.8271, bootstrap +0.0007 ± 0.0026 (wins 67%). The ranking
     improves, the score stays within noise.
+- Decision-rule and order-effect experiments (2026-11-24; literature review in
+  `reports/Reading priority score improvement ideas.md`, notes in `research_notes/`; fast exact v3c
+  harness `experiments/v3c_harness.py`). All vs v3c 0.6604, seed-0 cross-fit, bootstrap 100:
+  - lag-1 residual correction along id order (`exp_context.py`, fold-safe neighbours; residual lag-1
+    ACF +0.14 within venue-year): Spearman 0.6651 → 0.6708, score 0.6603–0.6614, bootstrap
+    +0.0006 ± 0.0030 (wins 62%). No gain. Control "shift d=3" (no ranking change) passed the
+    "win ≥ 80%, no fold worse" gate (+0.0024, 84%): cutoff noise alone can pass it, so require
+    ≥ +0.005 with a corrected test before switching.
+  - Monte Carlo expected-score cutoff from an ordinal-logit calibrator (`exp_cutoff_mc.py`): 0.6607,
+    +0.0009 ± 0.0018 (wins 70%). No gain.
+  - iclp shift (test has no iclp): non-iclp-tuned cutoff +0.0000; test mean P(y>1) 0.621 vs non-iclp
+    OOF 0.610. No shift, no action.
 - **Colab CLI:** `colab` (google-colab-cli 0.7.5, `~/.local/bin/colab.exe`, user logged in with
   oauth2) works from this Windows machine although the README lists Linux/macOS only; a free-tier
   T4 can be allocated. `colab new -s dm --gpu T4` → `colab upload/exec/download` → `colab stop -s dm`
