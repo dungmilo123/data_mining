@@ -1,0 +1,12 @@
+{
+ "name": "ft_rank_e5l",
+ "model": "intfloat/e5-large-v2",
+ "seed_offset": 0,
+ "boundary": 0.0,
+ "text": "venue",
+ "loss": "pairwise",
+ "epochs": 4,
+ "lr": 3e-05,
+ "batch_size": 16,
+ "max_len": 64
+}

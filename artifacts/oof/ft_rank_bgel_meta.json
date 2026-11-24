@@ -1,0 +1,12 @@
+{
+ "name": "ft_rank_bgel",
+ "model": "BAAI/bge-large-en-v1.5",
+ "seed_offset": 0,
+ "boundary": 0.0,
+ "text": "venue",
+ "loss": "pairwise",
+ "epochs": 4,
+ "lr": 3e-05,
+ "batch_size": 16,
+ "max_len": 64
+}
