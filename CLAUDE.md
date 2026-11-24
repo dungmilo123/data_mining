@@ -245,6 +245,8 @@ commit messages carry no AI co-author line, and nothing is pushed unless the use
   - greedy (Caruana) ensemble selection over all 35 cached non-LLM members from the v3c weights (2026-11-25,
     `experiments/exp_greedy_ens.py`): in-sample 0.6637 (+0.0033), nested (selection on the other 4 folds) 0.6596
     (−0.0008), bootstrap +0.0000 ± 0.0020. Selection optimism ≈ +0.004; no gain.
+  - non-iclp evaluation (2026-11-25, `experiments/eval_noniclp.py`; test has no iclp): scored and cutoff-tuned on non-iclp
+    rows, v1 0.6250 < v2 0.6325 < v3a 0.6336 < v3c 0.6345; v3c + bgel_f12 0.6337, 6-avg 0.6314. v3c choice robust.
   - Local RAM: the user asked (2026-11-24) to keep at least 1 GB free while training; fine-tunes go to Colab.
 - **Colab CLI:** `colab` (google-colab-cli 0.7.5, `~/.local/bin/colab.exe`, user logged in with
   oauth2) works from this Windows machine although the README lists Linux/macOS only; a free-tier
