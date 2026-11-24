@@ -216,6 +216,11 @@ commit messages carry no AI co-author line, and nothing is pushed unless the use
   - SWA of ft_rank (epoch-end snapshots 2–4, `finetune_rank_swa.py`): single-model Spearman +0.002;
     replacing ft_rank gives 0.6587 in v3a (bootstrap −0.0002 ± 0.0019) and 0.6595 in v3c (bootstrap −0.0002 ± 0.0016). No gain. The
     seed-100 run was stopped by the low-memory reaper and is not needed.
+  - course methods, no LLM (`exp_rules_clusters.py`): Apriori itemsets of title words + venue as CBA rules or
+    Ridge on itemset indicators, and KMeans (k=32) cluster target encoding: best blend 0.6606, bootstrap −0.0002 to
+    −0.0030. No gain; the rules are useful for the report ("answer set" → y>1 conf 0.94, proceedings ≈ 0.10).
+  - From 2026-11-24 the user asked not to use LLMs in further research (a Qwen3-4B QLoRA seed-100 run was
+    stopped after fold 0, never scored).
 - **Colab CLI:** `colab` (google-colab-cli 0.7.5, `~/.local/bin/colab.exe`, user logged in with
   oauth2) works from this Windows machine although the README lists Linux/macOS only; a free-tier
   T4 can be allocated. `colab new -s dm --gpu T4` → `colab upload/exec/download` → `colab stop -s dm`
