@@ -225,6 +225,8 @@ commit messages carry no AI co-author line, and nothing is pushed unless the use
     BAAI/bge-large-en-v1.5`, `--tag e5l --model intfloat/e5-large-v2`; Colab T4, ~3.5 min/fold, unchanged lr 3e-5):
     OOF Spearman (z-scored) 0.635 / 0.633 vs MiniLM 0.649. In v3c: +bgel@1 0.6614 (bootstrap +0.0012 ± 0.0025,
     wins 69%), +e5l@1 0.6616, as 4th/5th member of the average 0.6592–0.6611, replacing 0.6545–0.6569. No gain.
+    With `--freeze 12` (first 12 of 24 layers frozen, ~2 min/fold): bgel_f12 Spearman 0.6475 (≈ MiniLM),
+    v3c + bgel_f12@1 0.6620, bootstrap +0.0004 ± 0.0023 (wins 61%); e5l_f12 0.636, lowers every blend. No gain.
   - Local RAM: the user asked (2026-11-24) to keep at least 1 GB free while training; fine-tunes go to Colab.
 - **Colab CLI:** `colab` (google-colab-cli 0.7.5, `~/.local/bin/colab.exe`, user logged in with
   oauth2) works from this Windows machine although the README lists Linux/macOS only; a free-tier
