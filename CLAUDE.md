@@ -242,6 +242,9 @@ commit messages carry no AI co-author line, and nothing is pushed unless the use
   - title augmentation in the ranking fine-tune (2026-11-25, `experiments/finetune_rank_aug.py --tag aug`: word drop
     p 0.1, adjacent swap p 0.1, training batches only): OOF Spearman 0.6491 (= ft_rank); replacing ft_rank 0.6587, in the
     v3c average 0.6603. No gain.
+  - greedy (Caruana) ensemble selection over all 35 cached non-LLM members from the v3c weights (2026-11-25,
+    `experiments/exp_greedy_ens.py`): in-sample 0.6637 (+0.0033), nested (selection on the other 4 folds) 0.6596
+    (−0.0008), bootstrap +0.0000 ± 0.0020. Selection optimism ≈ +0.004; no gain.
   - Local RAM: the user asked (2026-11-24) to keep at least 1 GB free while training; fine-tunes go to Colab.
 - **Colab CLI:** `colab` (google-colab-cli 0.7.5, `~/.local/bin/colab.exe`, user logged in with
   oauth2) works from this Windows machine although the README lists Linux/macOS only; a free-tier
