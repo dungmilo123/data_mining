@@ -239,6 +239,9 @@ commit messages carry no AI co-author line, and nothing is pushed unless the use
     t|ta`, unlabelled train + test titles [+ abstract sentences], then `finetune_rank.py --tag simcse_<c> --model
     <ARTIFACTS>/models/minilm_simcse_<c>`): OOF Spearman 0.6465 / 0.6466 vs ft_rank 0.649; replacing ft_rank 0.6550 /
     0.6575 (v3a 0.6597), in the v3c average 0.6604 / 0.6603. No gain.
+  - title augmentation in the ranking fine-tune (2026-11-25, `experiments/finetune_rank_aug.py --tag aug`: word drop
+    p 0.1, adjacent swap p 0.1, training batches only): OOF Spearman 0.6491 (= ft_rank); replacing ft_rank 0.6587, in the
+    v3c average 0.6603. No gain.
   - Local RAM: the user asked (2026-11-24) to keep at least 1 GB free while training; fine-tunes go to Colab.
 - **Colab CLI:** `colab` (google-colab-cli 0.7.5, `~/.local/bin/colab.exe`, user logged in with
   oauth2) works from this Windows machine although the README lists Linux/macOS only; a free-tier
