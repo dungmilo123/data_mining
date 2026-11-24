@@ -209,6 +209,13 @@ commit messages carry no AI co-author line, and nothing is pushed unless the use
     +0.0009 ± 0.0018 (wins 70%). No gain.
   - iclp shift (test has no iclp): non-iclp-tuned cutoff +0.0000; test mean P(y>1) 0.621 vs non-iclp
     OOF 0.610. No shift, no action.
+  - label-free LLM topic expansion (`gpu_llm_expand.py` on Colab T4, Qwen2.5-7B-Instruct 4-bit, ~21 min;
+    output committed as `artifacts/experiments/llm_expand_qwen7b.jsonl`; scored by `exp_llm_expand.py`):
+    tags / TF-IDF of the generated text have partial Spearman +0.06 / +0.08 given v3c, but the best blend is
+    0.6613 and the bootstrapped blends are −0.0006 to −0.0020 (wins 21–45%). No gain.
+  - SWA of ft_rank (epoch-end snapshots 2–4, `finetune_rank_swa.py`): single-model Spearman +0.002;
+    replacing ft_rank gives 0.6587 in v3a (bootstrap −0.0002 ± 0.0019) and 0.6595 in v3c (bootstrap −0.0002 ± 0.0016). No gain. The
+    seed-100 run was stopped by the low-memory reaper and is not needed.
 - **Colab CLI:** `colab` (google-colab-cli 0.7.5, `~/.local/bin/colab.exe`, user logged in with
   oauth2) works from this Windows machine although the README lists Linux/macOS only; a free-tier
   T4 can be allocated. `colab new -s dm --gpu T4` → `colab upload/exec/download` → `colab stop -s dm`

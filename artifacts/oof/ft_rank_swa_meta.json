@@ -1,0 +1,19 @@
+{
+ "name": "ft_rank_swa",
+ "model": "sentence-transformers/all-MiniLM-L6-v2",
+ "seed_offset": 0,
+ "boundary": 0.0,
+ "text": "venue",
+ "loss": "pairwise",
+ "epochs": 4,
+ "lr": 3e-05,
+ "batch_size": 16,
+ "max_len": 64,
+ "averaging": "swa_uniform_epoch_end",
+ "swa_epochs": [
+  2,
+  3,
+  4
+ ],
+ "paired_with": "ft_rank"
+}
