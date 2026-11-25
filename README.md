@@ -82,21 +82,26 @@ cutoff tuned only on the other four folds, averaged over 200 random 298-row subs
 | v2 + MSE fine-tune | `mse-ft-minilm_ensemble` | 0.6565 (better than v1 on 5/5 folds) | 0.5500 / 0.8151 | — | 63.3% | 0.66478 |
 | v3a + ranking fine-tune (fallback) | `rank-ft-minilm_ensemble` | 0.6597 (≥ v2 on 5/5 folds) | 0.5561 / 0.8115 | vs v2: +0.0022 ± 0.0030, wins 76% | 60.9% | 0.66804 |
 | **v3c, 3 ranking fine-tunes (main)** | `rank-ft-3avg_ensemble` | **0.6604** | 0.5571 / 0.8118 | vs v3a: +0.0012 ± 0.0026, wins 65% | 59.6% | **0.67141** |
+| v3d, v3c + bge-large ranking fine-tune, 12 layers frozen, weight 1 (candidate; within noise, below the +0.005 bar; md5 `1afc9b00…`) | `rank-ft-3avg-bgel_ensemble` | 0.6620 (re-run 2026-11-25) | 0.5540 / 0.8237 | vs v3c: +0.0004 ± 0.0023, wins 61% | 58.7% | 0.67252 |
 
 - Cross-fit scores, Q/R and selection shares were re-run from the artifacts cache on 2026-11-11 under
   the uv environment (`run.py score`). The nested-CV and bootstrap numbers are copied from the project
   notes (`CLAUDE.md`) and were **not** re-run here.
 - Noise level: the SD of one cross-fit score (2,494 rows) is about 0.007, and seed choice alone moves it
   ~0.002, so differences of a few thousandths are noise; one public score on 298 rows has an SD of
-  roughly 0.02, so public-LB differences are noise too. The public LB order (v1 < v2 < v3a < v3c)
-  matches the local order; public scores were never used for tuning (v3c's public score, user-reported
-  2026-11-11, only confirmed a candidate fixed beforehand).
+  roughly 0.02, so public-LB differences are noise too. The public LB order (v1 < v2 < v3a < v3c < v3d
+  candidate, 0.67252) matches the local order; public scores were never used for tuning (v3c's public score, user-reported
+  2026-11-11, only confirmed a candidate fixed beforehand). The v3d container was created after the
+  candidate's public score was known; the candidate itself was fixed on cross-fit evidence before
+  upload, not tuned on public feedback.
 - Plateau: the score depends mostly on the binary decision (Label > 1, AUC ≈ 0.82). Perfect selection
   with our order would reach 0.762, perfect order within our selection only 0.679. All methods tried
   are in `method-log.md`.
 - Submission files: v1 md5 `e2cea76b…`, v2 `f22381f2…` (cache rebuild of the uploaded
   `submission_v2.csv`, same selection and order, see its `abstract.md`), v3a `8594aa09…` (identical to
-  the uploaded file), v3c `03e6108d…`. Private leaderboard: unknown.
+  the uploaded file), v3c `03e6108d…`, v3d `1afc9b00…` (identical to the uploaded candidate file; not part of the
+  2026-11-12 from-scratch reproduction, its md5 is tied to the recorded `artifacts/` cache). Private
+  leaderboard: unknown.
 - From-scratch reproduction (finished 2026-11-12): the whole chain (steps 1–5 below, then
   `scripts/eval_blend.py`) re-run into an empty `DM_ARTIFACTS=D:/Edu/dm/artifacts_uv` under uv
   (Python 3.12.16, torch 2.14.1+cpu, scikit-learn 1.9.1, pandas 3.1.0, numpy 2.5.4; `DM_THREADS=4
@@ -132,7 +137,8 @@ cutoff tuned only on the other four folds, averaged over 200 random 298-row subs
     ├── title-emb_ensemble/        v1   (title_emb/)
     ├── mse-ft-minilm_ensemble/    v2   (mse_ft/)
     ├── rank-ft-minilm_ensemble/   v3a, fallback (rank_ft/)
-    └── rank-ft-3avg_ensemble/     v3c, main submission (rank_ft3/)
+    ├── rank-ft-3avg_ensemble/     v3c, main submission (rank_ft3/)
+    └── rank-ft-3avg-bgel_ensemble/ v3d, candidate: v3c + bge-large ranking fine-tune (rank_ft3l/)
         each: abstract.md, config.json, run.py, score.json, <method>.csv, <package>/, tests/
 ```
 
@@ -160,11 +166,15 @@ uv run --frozen python scripts/finetune_rank.py --tag s100 --seed-offset 100
 uv run --frozen python scripts/finetune_rank.py --tag s100 --seed-offset 100 --test
 uv run --frozen python scripts/finetune_rank.py --tag bges --model BAAI/bge-small-en-v1.5
 uv run --frozen python scripts/finetune_rank.py --tag bges --model BAAI/bge-small-en-v1.5 --test
+#    v3d only (not part of the 2026-11-12 reproduction): bge-large ranking fine-tune, 12 layers frozen
+#    (Colab T4, ~2 min/fold, > 2 GB RAM; copy the outputs into artifacts/oof/)
+uv run --frozen python scripts/finetune_rank.py --tag bgel_f12 --model BAAI/bge-large-en-v1.5 --freeze 12
+uv run --frozen python scripts/finetune_rank.py --tag bgel_f12 --model BAAI/bge-large-en-v1.5 --freeze 12 --test
 
 # 5. Build + validate each submission (prints md5 vs expected_md5) and its cross-fit score
 uv run --frozen python _submited_container/rank-ft-minilm_ensemble/run.py
 uv run --frozen python _submited_container/rank-ft-minilm_ensemble/run.py score
-#    likewise title-emb_ensemble, mse-ft-minilm_ensemble, rank-ft-3avg_ensemble;
+#    likewise title-emb_ensemble, mse-ft-minilm_ensemble, rank-ft-3avg_ensemble, rank-ft-3avg-bgel_ensemble;
 #    --out PATH writes the CSV elsewhere; DM_ARTIFACTS=<dir> uses another cache folder and, without
 #    --out, writes the CSV to <dir>/csv/<method>.csv. The committed <method>.csv is never overwritten
 #    with a different md5: build fails and writes nothing; v1 fit / v2 train save the result to

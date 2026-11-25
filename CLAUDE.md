@@ -37,8 +37,10 @@ required files). Every method tried: `method-log.md` (append-only). Overview and
   experiments, `tests/` shared tests, `notebooks/` generated, `submissions/` old Kaggle uploads.
 - Containers: `title-emb_ensemble` (v1, package `title_emb`), `mse-ft-minilm_ensemble` (v2,
   `mse_ft`), `rank-ft-minilm_ensemble` (v3a, fallback, `rank_ft`), `rank-ft-3avg_ensemble` (v3c, main,
-  `rank_ft3`). Each `run.py` (no args) rebuilds `<method>.csv` from the cache and prints its md5 vs
-  `expected_md5` (v3a `8594aa09…`, v3c `03e6108d…`); `run.py score` gives the cross-fit score;
+  `rank_ft3`), `rank-ft-3avg-bgel_ensemble` (v3d, candidate, `rank_ft3l`: v3c + bge-large ranking
+  fine-tune with 12 layers frozen at weight 1; cross-fit 0.6620, public 0.67252, within noise).
+  Each `run.py` (no args) rebuilds `<method>.csv` from the cache and prints its md5 vs
+  `expected_md5` (v3a `8594aa09…`, v3c `03e6108d…`, v3d `1afc9b00…`); `run.py score` gives the cross-fit score;
   `run.py --out PATH` writes elsewhere. With `DM_ARTIFACTS` set and no `--out`, the CSV goes to
   `<DM_ARTIFACTS>/csv/`; a committed CSV is never overwritten with a different md5 (`--force` only for
   v1 `fit` / v2 `train`). `scripts/compare_submissions.py A B` compares two CSVs.
@@ -135,6 +137,8 @@ commit messages carry no AI co-author line, and nothing is pushed unless the use
   `finetune_rank.py --tag bges --model BAAI/bge-small-en-v1.5 [--test]` (~60 + 15 min), then
   `_submited_container/rank-ft-3avg_ensemble/run.py`. Each `run.py` fits missing components itself.
   Runtimes measured in the 2026-11-12 uv reproduction (CPU, `DM_THREADS=4 DM_WORKERS=1`).
+  v3d (`rank-ft-3avg-bgel_ensemble`) also needs `finetune_rank.py --tag bgel_f12 --model
+  BAAI/bge-large-en-v1.5 --freeze 12 [--test]` (Colab T4, ~2 min/fold), then its `run.py`.
 - Single-component cross-fit scores: ridge 0.6523, svr 0.6499, knn 0.6367, logit 0.6460,
   MSE fine-tune 0.6511, ranking fine-tune 0.6543.
 - Ranking-loss fine-tune: v2 with the MSE fine-tune replaced by it (weight 2.5) scores 0.6597
