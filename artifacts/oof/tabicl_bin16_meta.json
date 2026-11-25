@@ -1,0 +1,31 @@
+{
+  "member": "tabicl_bin16",
+  "pca": 16,
+  "n_features": 102,
+  "target": "binary",
+  "seed": 42,
+  "seed_rule": "random_state = seed + k for fold k, seed for the test fit",
+  "deterministic_note": "GPU (AMP) inference is not bit-deterministic",
+  "ids_train_sha1": "575cb62bb68574914502e00e3086984a05137ef2",
+  "n_train": 2494,
+  "n_test": 596,
+  "tabicl_version": "2.2.0",
+  "checkpoint_version": "tabicl-classifier-v2-20260212.ckpt",
+  "classifier_kwargs": {
+    "device": "cuda",
+    "random_state": 42
+  },
+  "blocks": [
+    "sentence-transformers/all-MiniLM-L6-v2",
+    "sentence-transformers/all-mpnet-base-v2",
+    "sentence-transformers/allenai-specter",
+    "BAAI/bge-base-en-v1.5",
+    "BAAI/bge-large-en-v1.5",
+    "intfloat/e5-large-v2"
+  ],
+  "meta_features": [
+    "venue one-hot",
+    "year"
+  ],
+  "seconds": 53.1
+}

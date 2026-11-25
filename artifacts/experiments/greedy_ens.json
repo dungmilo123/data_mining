@@ -1,0 +1,113 @@
+{
+ "v3c": 0.6604008303050911,
+ "nested": 0.6596456188438058,
+ "in_sample": 0.66372645281567,
+ "in_sample_added": {
+  "ridge": 1,
+  "ft_rank_bges": 1,
+  "ft_rank_aug": 1,
+  "ft_rank_b2": 2,
+  "ft_rank_bgel_f12": 2,
+  "ft_rank_e5l": 1,
+  "ft_rank_e5l_f12": 1,
+  "ft_rank_s200": 2,
+  "ft_rank_s300": 1,
+  "ssl_lspread_bgel": 1,
+  "ssl_svr_gte": 1
+ },
+ "folds": [
+  {
+   "fold": 0,
+   "steps": 20,
+   "inner": 0.6662260079522808,
+   "inner_v3c": 0.6616184125672808,
+   "added": {
+    "svr": 1,
+    "logit": 1,
+    "ft_rank": 1,
+    "ft_rank_s100": 1,
+    "ft_rank_bges": 1,
+    "ft": 1,
+    "ft_rank_aug": 1,
+    "ft_rank_bgeb8": 1,
+    "ft_rank_bgel_f12": 2,
+    "ft_rank_bges_s100": 2,
+    "ft_rank_s200": 2,
+    "ft_rank_simcse_t": 1,
+    "ridge_mt_lam0.5": 2,
+    "ridge_pervenue": 3
+   }
+  },
+  {
+   "fold": 1,
+   "steps": 4,
+   "inner": 0.6618000096153223,
+   "inner_v3c": 0.6579156810380917,
+   "added": {
+    "ft_rank_bges": 1,
+    "crs_kmeans_te": 1,
+    "ssl_lspread_minilm": 2
+   }
+  },
+  {
+   "fold": 2,
+   "steps": 19,
+   "inner": 0.6634328330762924,
+   "inner_v3c": 0.6591952468145107,
+   "added": {
+    "svr": 1,
+    "logit": 3,
+    "ft_rank_bges": 1,
+    "crs_rules_cba": 1,
+    "ft": 2,
+    "ft_rank_aug": 2,
+    "ft_rank_bgel": 1,
+    "ft_rank_bgel_f12": 1,
+    "ft_rank_s200": 1,
+    "ft_rank_s300": 1,
+    "ft_rank_simcse_t": 1,
+    "ft_rank_swa": 1,
+    "ft_setfit_p8k": 1,
+    "ssl_lspread_bgel": 1,
+    "ssl_svr_gte": 1
+   }
+  },
+  {
+   "fold": 3,
+   "steps": 19,
+   "inner": 0.6648359405309625,
+   "inner_v3c": 0.6600253264386158,
+   "added": {
+    "svr": 2,
+    "logit": 3,
+    "ft_rank": 2,
+    "ft": 1,
+    "ft_rank_b2": 1,
+    "ft_rank_bgel_f12": 2,
+    "ft_rank_simcse_t": 1,
+    "ft_rank_simcse_ta": 1,
+    "ridge_mt_lam0": 1,
+    "ssl_lspread_minilm": 5
+   }
+  },
+  {
+   "fold": 4,
+   "steps": 15,
+   "inner": 0.6638766745406248,
+   "inner_v3c": 0.6588309924046722,
+   "added": {
+    "ft_rank": 2,
+    "ft_rank_bges": 3,
+    "ft_rank_bgeb8": 1,
+    "ft_rank_bgel_f12": 1,
+    "ft_rank_bges_s100": 1,
+    "ft_rank_s200": 1,
+    "ft_rank_s300": 1,
+    "ft_rank_simcse_ta": 2,
+    "ft_rank_swa": 1,
+    "ft_setfit_p8k": 1,
+    "ridge_mt_lam0.5": 1
+   }
+  }
+ ]
+}

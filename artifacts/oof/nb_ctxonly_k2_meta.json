@@ -1,0 +1,19 @@
+{
+  "member": "nb_ctxonly_k2",
+  "k": 2,
+  "own_embeddings": false,
+  "ctx_weight": 1.0,
+  "alpha": 8.0,
+  "models": [
+    "sentence-transformers/all-MiniLM-L6-v2",
+    "sentence-transformers/all-mpnet-base-v2",
+    "sentence-transformers/allenai-specter",
+    "BAAI/bge-base-en-v1.5",
+    "BAAI/bge-large-en-v1.5",
+    "intfloat/e5-large-v2"
+  ],
+  "groups": "venue x year, numeric id order, train + test pool, label-free",
+  "folds": "seed-0 cross-fit (artifacts/oof/folds.npy)",
+  "ids_train_sha1": "575cb62bb68574914502e00e3086984a05137ef2",
+  "script": "experiments/exp_neighbour_titles.py"
+}

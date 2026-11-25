@@ -263,6 +263,32 @@ commit messages carry no AI co-author line, and nothing is pushed unless the use
     difference v3c vs v3c + bgel_f12 only 0.0041 (candidate ahead in 63%). Duplicate titles: 6 groups only, no ceiling estimate.
   - multi-kernel ridge (one RBF kernel per encoder, LOO alpha) and PLS(32) -> kNN members (2026-11-25,
     `experiments/exp_kernels.py`): alone 0.6491 / 0.6380; added to v3c 0.6585-0.6601 (bootstrap ≤ +0.0000). No gain.
+  - scientific-encoder ranking fine-tunes (2026-11-26, round 3 on Colab T4, logs `artifacts/experiments/colab_round3/`,
+    mainly `score_all.log`; vs v3c 0.6604 / v3d 0.6620, seed-42 cross-fit, bootstrap 100; `eval_variants.py --boot 100`
+    took ~30 min per member on a 2-vCPU Colab VM): `finetune_rank.py --tag scincl --model malteos/scincl` (MIT), `--tag
+    spec2 --model allenai/specter2_base` (Apache-2.0), ~5.5 min OOF + 1.5 min test on T4. OOF Spearman (z per fold)
+    0.6405 / 0.6416 vs MiniLM 0.649. SciNCL: v3c + @1 0.6597, v3d + @1 0.6609 (−0.0012, bootstrap −0.0008 ± 0.0023,
+    wins 37%), 4th member of the v3c average 0.6619 (+0.0002 ± 0.0026). SPECTER2: v3c + @1 0.6604 (+0.0012 ± 0.0024,
+    wins 71%), 4-avg 0.6618 (+0.0015 ± 0.0027, wins 75%, 2 folds worse), v3d + @1 0.6626 (below). No gain.
+  - ranking fine-tune + auxiliary y>1 BCE (`experiments/finetune_rank_aux.py`, MiniLM, weight 0.5, learnable a, b with
+    b = −mean(y), lr 1e-2): OOF Spearman 0.6495 (z), corr with ft_rank 0.974; v3c + @1 0.6610 (+0.0011 ± 0.0022, wins
+    73%), v3d + @1 0.6606 (4 folds worse), replacing ft_rank in the average 0.6598. No gain.
+  - TabICL 2.2.0 (BSD-3; `experiments/gpu_tabicl.py`, per-fold PCA 16 × 6 embedding blocks + venue/year, 102 features):
+    binary / ordinal Spearman 0.615 / 0.631 (SVR 0.632, corr with SVR 0.86 / 0.93); alone 0.6434 / 0.6486; best
+    v3c + ord@0.5 0.6617 (+0.0005 ± 0.0021, wins 68%, 2 folds worse); every v3d blend 0.6602-0.6618 (< v3d). No gain.
+  - label-free id-order neighbour-title context (`experiments/exp_neighbour_titles.py`, idea from a Gemini review; mean
+    title embedding of the ±k neighbours in the venue-year group, no neighbour labels): Ridge on own + context k=1/2
+    partial Spearman given v3c −0.006 / +0.001, context alone 0.335 (partial +0.022); every blend below v3c (0.6592-0.6601)
+    and v3d (0.6596-0.6611), bootstrap −0.0011 to +0.0001. No gain.
+  - contribution-sentence TF-IDF from the abstract (`experiments/exp_gpt_idea.py`, idea and script by a GPT delegate; cue
+    sentence in ~63% of rows, extra block in the baseline Ridge vs a matched title-only Ridge): v3c + @1 0.6584 (−0.0014
+    ± 0.0021, wins 23%), vs the title-only control +0.0000 ± 0.0016 (wins 50%). No gain (abstracts again add nothing).
+  - exploratory file `artifacts/experiments/candidates/v3d_spec2.csv` (`experiments/make_candidates_r3.py`, not a
+    container; the script asserts its v3d part has the same selection and order as the v3d container CSV (md5 also
+    equal, 1afc9b00…)): v3d + spec2@1, cross-fit 0.6626 vs v3d
+    0.6620 (+0.0006 ± 0.0027, wins 67%), 2 of 5 folds worse, so it fails the pre-declared rule (≤ 1 fold worse); 372
+    positive vs v3d 350 (348 shared, Spearman 0.987). Fold-seed check (seeds 1, 2) pending: no Colab T4 was available
+    (`artifacts/experiments/multiseed/spec2_robustness.log`). Within noise.
   - Local RAM: the user asked (2026-11-24) to keep at least 1 GB free while training; fine-tunes go to Colab.
 - **Colab CLI:** `colab` (google-colab-cli 0.7.5, `~/.local/bin/colab.exe`, user logged in with
   oauth2) works from this Windows machine although the README lists Linux/macOS only; a free-tier

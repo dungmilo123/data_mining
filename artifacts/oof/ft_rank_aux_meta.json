@@ -1,0 +1,15 @@
+{
+ "name": "ft_rank_aux",
+ "model": "sentence-transformers/all-MiniLM-L6-v2",
+ "seed_offset": 0,
+ "boundary": 0.0,
+ "text": "venue",
+ "loss": "pairwise+aux_bce",
+ "epochs": 4,
+ "lr": 3e-05,
+ "batch_size": 16,
+ "max_len": 64,
+ "aux_weight": 0.5,
+ "aux_init": "b=-mean(y)",
+ "aux_lr": 0.01
+}
