@@ -253,6 +253,10 @@ commit messages carry no AI co-author line, and nothing is pushed unless the use
   - exploratory test files (2026-11-25, `experiments/make_candidates.py` -> `artifacts/experiments/candidates/`, not
     containers): v3c + bgel_f12@1 public 0.67252 (v3c 0.67141), v3c with no-iclp baseline 0.66533. Both within public noise
     (SD ≈ 0.02). v3c stays main until a container is approved.
+  - NBSVM member and rank fusion (2026-11-25, `experiments/exp_nbsvm_rrf.py`): NBSVM alone 0.6099, v3c + nbsvm@0.5 0.6614
+    (bootstrap +0.0005 ± 0.0019); rank average 0.6602, RRF k=60 0.6572. No gain.
+  - paired 298-row subsets (2026-11-25, `experiments/eval_paired_subsets.py`): SD of one score 0.019 but SD of the paired
+    difference v3c vs v3c + bgel_f12 only 0.0041 (candidate ahead in 63%). Duplicate titles: 6 groups only, no ceiling estimate.
   - Local RAM: the user asked (2026-11-24) to keep at least 1 GB free while training; fine-tunes go to Colab.
 - **Colab CLI:** `colab` (google-colab-cli 0.7.5, `~/.local/bin/colab.exe`, user logged in with
   oauth2) works from this Windows machine although the README lists Linux/macOS only; a free-tier
