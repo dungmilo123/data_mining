@@ -32,7 +32,7 @@ Each `_submited_container/{method_name}/` folder MUST contain:
 | `run.py` | The single entry point. With no arguments it builds and validates the submission CSV. |
 | `{method_name}.csv` | The submission (`id,priority`, all 596 test IDs in `datasets/test.csv` order). |
 | `score.json` | The score (score, Q, R, per fold, percent selected, protocol), the public LB if known, and whether it was re-run or copied from notes. |
-| model code | All model-specific source, in a subfolder that is a Python package with a name unique across containers (`title_emb`, `mse_ft`, `rank_ft`, `rank_ft3`, `rank_ft3l`), so all container tests can run in one process. |
+| model code | All model-specific source, in a subfolder that is a Python package with a name unique across containers (`title_emb`, `mse_ft`, `rank_ft`, `rank_ft3`, `rank_ft3l`, `rank_ft3s`), so all container tests can run in one process. |
 | dependencies | Any model-specific environment (`pyproject.toml`, `uv.lock`). The current models need none beyond the shared one. |
 | `tests/` | `unittest` tests for the model-specific code, in modules with unique names (`test_<package>.py`, no `__init__.py`). |
 

@@ -38,9 +38,11 @@ required files). Every method tried: `method-log.md` (append-only). Overview and
 - Containers: `title-emb_ensemble` (v1, package `title_emb`), `mse-ft-minilm_ensemble` (v2,
   `mse_ft`), `rank-ft-minilm_ensemble` (v3a, fallback, `rank_ft`), `rank-ft-3avg_ensemble` (v3c, main,
   `rank_ft3`), `rank-ft-3avg-bgel_ensemble` (v3d, candidate, `rank_ft3l`: v3c + bge-large ranking
-  fine-tune with 12 layers frozen at weight 1; cross-fit 0.6620, public 0.67252, within noise).
+  fine-tune with 12 layers frozen at weight 1; cross-fit 0.6620, public 0.67252, within noise),
+  `rank-ft-3avg-bgel-spec2_ensemble` (v3e, candidate, `rank_ft3s`: v3d + SPECTER2 ranking fine-tune at
+  weight 1; cross-fit 0.6626, public 0.66215, within noise).
   Each `run.py` (no args) rebuilds `<method>.csv` from the cache and prints its md5 vs
-  `expected_md5` (v3a `8594aa09…`, v3c `03e6108d…`, v3d `1afc9b00…`); `run.py score` gives the cross-fit score;
+  `expected_md5` (v3a `8594aa09…`, v3c `03e6108d…`, v3d `1afc9b00…`, v3e `abb2bddf…`); `run.py score` gives the cross-fit score;
   `run.py --out PATH` writes elsewhere. With `DM_ARTIFACTS` set and no `--out`, the CSV goes to
   `<DM_ARTIFACTS>/csv/`; a committed CSV is never overwritten with a different md5 (`--force` only for
   v1 `fit` / v2 `train`). `scripts/compare_submissions.py A B` compares two CSVs.
@@ -139,6 +141,8 @@ commit messages carry no AI co-author line, and nothing is pushed unless the use
   Runtimes measured in the 2026-11-12 uv reproduction (CPU, `DM_THREADS=4 DM_WORKERS=1`).
   v3d (`rank-ft-3avg-bgel_ensemble`) also needs `finetune_rank.py --tag bgel_f12 --model
   BAAI/bge-large-en-v1.5 --freeze 12 [--test]` (Colab T4, ~2 min/fold), then its `run.py`.
+  v3e (`rank-ft-3avg-bgel-spec2_ensemble`) also needs v3d's components and `finetune_rank.py --tag spec2
+  --model allenai/specter2_base [--test]` (Colab T4, ~5.5 + 1.5 min), then its `run.py`.
 - Single-component cross-fit scores: ridge 0.6523, svr 0.6499, knn 0.6367, logit 0.6460,
   MSE fine-tune 0.6511, ranking fine-tune 0.6543.
 - Ranking-loss fine-tune: v2 with the MSE fine-tune replaced by it (weight 2.5) scores 0.6597
@@ -286,9 +290,10 @@ commit messages carry no AI co-author line, and nothing is pushed unless the use
   - exploratory file `artifacts/experiments/candidates/v3d_spec2.csv` (`experiments/make_candidates_r3.py`, not a
     container; the script asserts its v3d part has the same selection and order as the v3d container CSV (md5 also
     equal, 1afc9b00…)): v3d + spec2@1, cross-fit 0.6626 vs v3d
-    0.6620 (+0.0006 ± 0.0027, wins 67%), 2 of 5 folds worse, so it fails the pre-declared rule (≤ 1 fold worse); 372
+    0.6620 (bootstrap +0.0007 ± 0.0027, wins 67%), 2 of 5 folds worse, so it fails the pre-declared rule (≤ 1 fold worse); 372
     positive vs v3d 350 (348 shared, Spearman 0.987). Fold-seed check (seeds 1, 2) pending: no Colab T4 was available
-    (`artifacts/experiments/multiseed/spec2_robustness.log`). Within noise.
+    (`artifacts/experiments/multiseed/spec2_robustness.log`). Within noise. Public 0.66215 (user-reported 2026-11-26);
+    now container v3e `rank-ft-3avg-bgel-spec2_ensemble` (on user request; same md5 `abb2bddf…`).
   - Local RAM: the user asked (2026-11-24) to keep at least 1 GB free while training; fine-tunes go to Colab.
 - **Colab CLI:** `colab` (google-colab-cli 0.7.5, `~/.local/bin/colab.exe`, user logged in with
   oauth2) works from this Windows machine although the README lists Linux/macOS only; a free-tier
