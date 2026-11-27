@@ -90,6 +90,33 @@ Per-encoder member AUC (y > 1, papers), title + abstract vs title only: bge-larg
 That is evidence the rater judged from the titles. Abstract content is mostly noise for this target, so better abstract
 models are not a route to the missing AUC.
 
+## 3b. Error reading and the empirical null (second pass, same day)
+
+**Reading v4a's worst OOF errors** (45 rated-1 papers v4a puts in its top 30%, 45 rated-4/5 papers in its bottom 35%):
+the overrated ones look applied / ML / LLM / "explainable" (KR, ICLP), the underrated ones short, terse theory titles
+("Higher Lenses", "Curry and Howard Meet Borel"). Neither is a systematic bias: Spearman(title words, inclusion
+residual) −0.021 (p 0.30); mean inclusion residual of an applied / ML cue lexicon +0.006 (331 papers), per venue
+−0.03 to +0.08 on small counts. v4a is calibrated on both, so these errors are individual rater disagreements.
+
+**Empirical null of a member swap** (`experiments/exp_swap_null.py`, receipt `artifacts/experiments/swap-null/receipt.json`):
+every cached OOF variant of v4a's two fine-tune slots that earlier rows judged neutral (GPU replicas, TAPT,
+back-translation, distillation, LambdaRank weights, recipe fixes, venue batches; 26 variants) swapped into v4a with
+calibration and weights unchanged:
+
+| | Mean | SD | Max |
+|---|---:|---:|---:|
+| Δ cross-fit | −0.0016 | 0.0011 | +0.0006 |
+| Δ test-mix | — | 0.0015 | — |
+| Δ blend AUC(y > 1) | — | 0.0005 | — |
+
+- **v4a carries about +0.0016 of optimism:** even its own recipe retrained on GPU (`ft_rank_gpu_bges`) scores −0.0012,
+  because v4a's hand-set weights / utility were chosen on these exact members. Consistent with `v4a-nested-leakfree`
+  (0.6612).
+- Expected best of N neutral variants (normal, SD 0.0011, mean 0): +0.0013 (N 5), +0.0017 (10), +0.0019 (15),
+  +0.0021 (20). With many variants tried in parallel, a "winner" at +0.002-0.003 standard Δ is what chance produces.
+- Blend AUC barely moves under neutral swaps (SD 0.0005), while 0.69 needs +0.05 (section 1). Judging a candidate by
+  its blend AUC change is far less noisy than by the cross-fit score.
+
 ## 4. Text for `method-log.md` (append; not edited here because the working copy's log has uncommitted changes)
 
 Diagnostic paragraph (above the table, like the 2026-11-24 TOC diagnostic):
