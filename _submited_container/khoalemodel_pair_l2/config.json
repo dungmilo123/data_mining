@@ -1,0 +1,64 @@
+{
+  "method": "khoalemodel_pair_l2",
+  "output": "khoalemodel_pair_l2.csv",
+  "expected_md5": "1b7de10144cda20a5b29cb5faf8a8253",
+  "seed": 42,
+  "folds": 5,
+  "alpha": 10,
+  "general_C": 1.2,
+  "general_eps": 0.045,
+  "dual_C": 2.5,
+  "dual_eps": 0.02,
+  "bonus": 0.45,
+  "proximity_share": 0.55,
+  "weights": [
+    0.1557402029499015,
+    0.28678788882457684,
+    0.14388119425257076,
+    0.13727552251328587,
+    0.2763151914596651
+  ],
+  "cutoff": -0.44,
+  "components": [
+    "tfidf_ridge",
+    "minilm_venue_rank",
+    "mpnet_svr",
+    "specter2_dual_svr",
+    "bge_small_rank"
+  ],
+  "optimizer": {
+    "pairs": null,
+    "steps": 60,
+    "temperature": 0.65,
+    "penalty": 0.05,
+    "step_size": 0.8,
+    "minimum": 0.01
+  },
+  "bge": {
+    "epochs": 4,
+    "learning_rate": 0.00004,
+    "batch": 48,
+    "seed": 42,
+    "loss": "pairwise logistic",
+    "boundary_bonus": 0.9,
+    "predict_epochs": [
+      3,
+      4
+    ]
+  },
+  "mini": {
+    "epochs": 4,
+    "learning_rate": 0.00004,
+    "batch": 48,
+    "seed": 137,
+    "loss": "pairwise logistic",
+    "boundary_bonus": 1.5,
+    "predict_epochs": [
+      3,
+      4
+    ],
+    "text": "venue | title"
+  },
+  "fraction": 0.64,
+  "selection": "top_fraction"
+}
