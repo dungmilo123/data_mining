@@ -24,8 +24,9 @@ commit is **`04728000ed66ed014cb3628dd1a5f2243854dbba`** (short `0472800`, messa
   `893be261cfd193a006faa96b438f664e2c7ffa52cf61c1ed8de8f82868340df3`)
 - **Repository:** https://github.com/dungmilo123/data_mining (branch
   `monoz2509k`: https://github.com/dungmilo123/data_mining/tree/monoz2509k)
-- **Kaggle team name:** **[TO FILL: not recorded in the repository or git history]**
-- **Kaggle submission identifier(s):** **[TO FILL: not recorded in the repository or git history]**
+- **Documented submission:** `khoalemodel_pair_l2.csv` on branch `monoz2509k`
+- **Kaggle team name:** RTX5090
+- **Kaggle submission identifiers:** `khoalemodel_pair_l2.csv`, `rank-ft-3avg-bgel-spec2ad-order_ensemble.csv`, and `v3c_bgelf12.csv` (final private evaluation can include up to three submissions; the current branch container documents `khoalemodel_pair_l2.csv`)
 
 Historical containers `title-emb_ensemble` (v1), `mse-ft-minilm_ensemble` (v2),
 `rank-ft-minilm_ensemble` (v3a), and `rank-ft-3avg_ensemble` (v3c) remain in the tree for evidence
@@ -264,9 +265,8 @@ the 6th decimal (max abs diff ≤ 4e-6), so `expected_md5` is tied to the record
   test has no ICLP papers and over-represents CAV/LICS (lower-priority venues in train), so the
   venue-matched score (~0.622) is materially lower than random/grouped-title estimates (~0.658–0.660);
   hidden public/private splits are small; the current branch container has no explicit `is_paper`
-  feature/post-processing rule (earlier v1–v3c pushed non-papers down by 10); and the Kaggle team
-  name and submission identifier are absent from the repository/git history (placeholders above and
-  on the report title page).
+  feature/post-processing rule (earlier v1–v3c pushed non-papers down by 10); and instructor/student
+  names and IDs for the report title page are still pending as clearly marked placeholders.
 - **Append-only policy:** `_submited_container/` is append-only per `policy.md`. Do not modify
   existing container folders or any committed `_submited_container/*/*.csv`; add new methods in new
   folders and keep the exact submitted CSV unchanged.
@@ -287,10 +287,9 @@ typst compile report/main.typ report/main.pdf --font-path report/fonts --root re
 ```
 
 The report includes the repository URL, submission commit `0472800`, submission container and CSV
-hashes, metric and validation analysis, error analysis, and reproduction limitations. Clear
-placeholders remain on the title page for instructor/student names and IDs, and in the submission
-details table for the Kaggle team name and submission identifier because they are not recorded in
-the repo or git history.
+hashes, the Kaggle team name (`RTX5090`), the three selected submission identifiers, metric and
+validation analysis, error analysis, and reproduction limitations. Clear placeholders remain on the
+title page for instructor/student names and IDs, pending team input.
 
 ## Repository Layout
 

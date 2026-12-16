@@ -4,7 +4,7 @@
   lang: "en",
   subject: "CO3029 - Data Mining",
   project: "Assignment Data Mining — 261",
-  author: "Data Mining Team",
+  author: "RTX5090",
   faculty: "FACULTY OF COMPUTER SCIENCE AND ENGINEERING",
   instructors: ("[TO FILL: Instructor name]",),
   implementers: (
@@ -17,7 +17,7 @@
 
 = Abstract
 
-This report documents the reading-priority submission stored on branch `monoz2509k` at commit `0472800` for the CO3029 Data Mining Kaggle assignment. The task assigns each of 596 test papers a reading priority from metadata and a 2,494-paper training set rated by one reader, with a competition score that combines position-weighted relevance and coverage of papers rated above 1. Data analysis shows that title topics carry strong signal, venue and year compositions shift between training and test, and labels contain duplicate-title contradictions and unusual non-paper records. The selected container `khoalemodel_pair_l2` combines term frequency-inverse document frequency (TF-IDF) Ridge regression, support vector regression (SVR) scorers on MPNet and SPECTER2 embeddings, and two fine-tuned pairwise neural rankers (MiniLM-L6 and BAAI General Embedding small, BGE-small). It selects 381 of 596 test papers (63.9%) using distinct positive priorities. Recorded validation scores are 0.66062 development cross-fit, 0.65789 grouped-title nested, and 0.62214 venue-matched nested. The report discusses fairness, error sources, reproducibility limits, and the missing Kaggle team and submission identifiers.
+This report documents the reading-priority submission stored on branch `monoz2509k` at commit `0472800` for the CO3029 Data Mining Kaggle assignment. The task assigns each of 596 test papers a reading priority from metadata and a 2,494-paper training set rated by one reader, with a competition score that combines position-weighted relevance and coverage of papers rated above 1. Data analysis shows that title topics carry strong signal, venue and year compositions shift between training and test, and labels contain duplicate-title contradictions and unusual non-paper records. The selected container `khoalemodel_pair_l2` combines term frequency-inverse document frequency (TF-IDF) Ridge regression, support vector regression (SVR) scorers on MPNet and SPECTER2 embeddings, and two fine-tuned pairwise neural rankers (MiniLM-L6 and BAAI General Embedding small, BGE-small). It selects 381 of 596 test papers (63.9%) using distinct positive priorities. Recorded validation scores are 0.66062 development cross-fit, 0.65789 grouped-title nested, and 0.62214 venue-matched nested. The report discusses fairness, error sources, reproducibility limits, and the selected submission identifiers.
 
 = Submission details
 
@@ -34,15 +34,15 @@ The metadata table identifies the repository, submission commit, container, and 
     [Documented branch and commit], [Branch `monoz2509k`, submission commit `04728000ed66ed014cb3628dd1a5f2243854dbba` (short `0472800`)],
     [Submission container], [`_submited_container/khoalemodel_pair_l2`],
     [Submission CSV], [`khoalemodel_pair_l2.csv` (596 test rows, `id,priority`); MD5 `1b7de10144cda20a5b29cb5faf8a8253`; SHA-256 `893be261cfd193a0` `06faa96b438f664e` `2c7ffa52cf61c1ed` `8de8f82868340df3`],
-    [Kaggle team name], [*[TO FILL: Kaggle team name is not recorded in the repository or git history]*],
-    [Kaggle submission identifier(s)], [*[TO FILL: Kaggle submission identifier is not recorded in the repository or git history]*],
+    [Kaggle team name], [RTX5090],
+    [Kaggle submission identifier(s)], [`khoalemodel_pair_l2.csv`, `rank-ft-3avg-bgel-spec2ad-order_ensemble.csv`, `v3c_bgelf12.csv`],
     [Kaggle competition], [https://www.kaggle.com/competitions/assignment-data-mining-261],
   )
 ]
 
 This report documents the submission stored on branch `monoz2509k` at commit `0472800`. That commit adds the isolated container `_submited_container/khoalemodel_pair_l2` and its trained-output receipts. The repository `README.md`, `CLAUDE.md`, and `method-log.md` inherited from the earlier project history still name `rank-ft-3avg_ensemble` (v3c) as the main submission and do not contain a method-log row for `khoalemodel_pair_l2`; this report therefore describes the actual branch container and records the documentation discrepancy in @sec:limits. The updated README accompanies this report and leaves the submitted CSV unchanged.
 
-The Kaggle team name and Kaggle submission identifier are not recorded anywhere in the repository or git history. They remain clearly marked placeholders in the table above so the team can fill them in without altering the evidence-based report content.
+The Kaggle team name is RTX5090, and the final private evaluation can include up to three submissions. The selected submission identifiers are `khoalemodel_pair_l2.csv`, `rank-ft-3avg-bgel-spec2ad-order_ensemble.csv`, and `v3c_bgelf12.csv`; this report documents in detail the `khoalemodel_pair_l2.csv` container on the `monoz2509k` branch, while the other two identifiers are team-supplied metadata files not present in this branch tree.
 
 = Problem formulation and domain understanding <sec:problem>
 
@@ -283,7 +283,7 @@ The most important limitations of this work are:
 - *Incomplete from-scratch reproduction on this branch.* The committed branch contains the container code, config, CSV, saved ranker-output receipts, and validation JSON, but the large embedding arrays and model weights are gitignored and absent. `abstract.md`'s full retraining commands reference `experiments/specter2` and `experiments/gpu` project directories that are not in the branch tree, and `encode.py` imports the `adapters` package from the external specter2 environment. In addition, the historical `run.py predict` path loads cached embedding matrices; it cannot be run from a clean clone without regenerating those caches. The branch tests and md5 check pass, but end-to-end retraining requires restoring those external environments and caches.
 - *Stale documentation on `monoz2509k`.* The committed `README.md`, `CLAUDE.md`, and `method-log.md` still describe v3c (`rank-ft-3avg_ensemble`) as the main submission and contain no `khoalemodel_pair_l2` row, while the branch's latest commit `0472800` adds `khoalemodel_pair_l2` and its CSV has MD5 `1b7de101...`. The branch `.gitignore` also states that only the selected submission model is kept visible to Git, although older tracked container folders remain in the tree. This report and the task-branch README prioritize the actual branch container while retaining the historical evidence for context.
 - *Ambiguous public-score metadata.* `score.json` has `public_lb: null` and `abstract.md` says no public result is available, whereas the submission commit message contains "0.67369 named khoalepairrl2". The value 0.67369 is recorded in this report only as unverified commit-message metadata.
-- *Kaggle team name and submission identifier missing.* Neither is present in the repository or git history; the report uses clearly marked `[TO FILL]` placeholders and flags the gap for the team.
+- *Title-page metadata pending.* Instructor names and student names/IDs were not supplied with the repository; the title page keeps clearly marked `[TO FILL]` placeholders for those fields. The Kaggle team name (`RTX5090`) and the three selected submission identifiers are recorded in the submission-details table.
 
 = Conclusions and general insights <sec:conclusions>
 
@@ -291,7 +291,7 @@ The solution addresses the reading-priority assignment by framing it as a metric
 
 The evidence supports several general insights. First, when the competition metric combines recall of worthwhile papers with position-weighted relevance, the selection cutoff and the harmonic balance between relevance and coverage dominate small ranking improvements; reporting $Q$ and $R$ separately, as done here, is essential to avoid optimizing one at the expense of the other. Second, validation design must reflect the deployment distribution: the venue-matched score (0.62214) is materially lower than the grouped-title score (0.65789) or the development score (0.66062), so a randomly stratified cross-fit would overstate expected test performance in this shifted competition. Third, complexity should be added only when it survives noise-aware comparison: many attempted methods in the method log did not clear the roughly 0.007 cross-fit standard deviation or the paired-bootstrap uncertainty. Fourth, reproducibility requires more than a committed CSV and config: the branch's container isolation, unit tests, expected MD5, and saved prediction receipts are useful, but full from-scratch reproduction still depends on external experiment environments and uncached model/embedding artifacts, and the report should state that limitation plainly.
 
-The next investigations suggested by this evidence are: (i) evaluate the branch container's per-row errors and a quantitative false-positive/false-negative breakdown once the embedding caches are regenerated, especially at the rating-1 boundary and on non-paper records; (ii) test a calibrated soft `is_paper` feature or post-processing rule inside the branch container against the explicit hard push used by earlier containers; (iii) evaluate venue-aware calibration or light venue-conditioned weighting under the venue-matched protocol without overfitting individual venues; (iv) restore the missing specter2/GPU environment projects and verify a clean from-scratch retraining run with deterministic seeds; and (v) complete the title-page team names/instructors and the Kaggle team name and submission identifier placeholders before final submission.
+The next investigations suggested by this evidence are: (i) evaluate the branch container's per-row errors and a quantitative false-positive/false-negative breakdown once the embedding caches are regenerated, especially at the rating-1 boundary and on non-paper records; (ii) test a calibrated soft `is_paper` feature or post-processing rule inside the branch container against the explicit hard push used by earlier containers; (iii) evaluate venue-aware calibration or light venue-conditioned weighting under the venue-matched protocol without overfitting individual venues; (iv) restore the missing specter2/GPU environment projects and verify a clean from-scratch retraining run with deterministic seeds; and (v) complete the title-page instructor and student name/identifier placeholders before final submission.
 
 = References
 
@@ -304,5 +304,5 @@ The next investigations suggested by this evidence are: (i) evaluate the branch 
 + A. Singh et al. SciRepEval: A Multi-Format Benchmark for Scientific Document Representations. *Proceedings of EMNLP*, 2022. Model releases: https://huggingface.co/allenai/specter2_base
 + C. Burges, T. Shaked, E. Renshaw, A. Lazier, M. Deeds, N. Hamilton, and G. Hullender. Learning to Rank using Gradient Descent. *Proceedings of the 22nd International Conference on Machine Learning (ICML)*, 2005.
 + Hugging Face model cards for the pretrained encoders used: `sentence-transformers/all-MiniLM-L6-v2`, `sentence-transformers/all-mpnet-base-v2`, `BAAI/bge-small-en-v1.5`, and `BAAI/bge-large-en-v1.5`. https://huggingface.co/
-+ Data Mining Team. *data_mining* repository, branch `monoz2509k`, submission commit `04728000ed66ed014cb3628dd1a5f2243854dbba`, container `_submited_container/khoalemodel_pair_l2`. https://github.com/dungmilo123/data_mining/tree/monoz2509k
++ RTX5090. *data_mining* repository, branch `monoz2509k`, submission commit `04728000ed66ed014cb3628dd1a5f2243854dbba`, container `_submited_container/khoalemodel_pair_l2`. https://github.com/dungmilo123/data_mining/tree/monoz2509k
 
