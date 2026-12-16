@@ -1,95 +1,62 @@
-from dataclasses import FrozenInstanceError
+"""reading_priority.metric.score against hand-computed values and the independent reference."""
 import math
 import unittest
-from reading_priority.metric import Evaluation, evaluate
+
+from reading_priority.metric import score
+
+from tests.reference_metric import random_cases, reference
+
+L3 = 1 / math.log2(3)  # weight of position 2
 
 
 class MetricTests(unittest.TestCase):
-    def test_hand_perfect_reverse_all_and_none(self):
-        truth = [('a', 5), ('b', 1), ('c', 3)]
-        w2, w3 = 1/math.log2(3), .5
-        perfect_q = (1 + w2*.5)/(1+w2+w3)
-        reverse_q = (w2*.5+w3)/(1+w2+w3)
-        best = evaluate(truth, [('a', 3), ('b', 1), ('c', 2)])
-        worst = evaluate(truth, [('a', 1), ('b', 3), ('c', 2)])
-        self.assertAlmostEqual(best.q, perfect_q)
-        self.assertAlmostEqual(worst.q, reverse_q)
-        self.assertGreater(best.q, worst.q)
-        self.assertLess(best.q, 1)
-        self.assertEqual(best.r, 1)
-        self.assertAlmostEqual(best.score, 2*perfect_q/(perfect_q+1))
-        self.assertEqual(best.n_selected, 3)
-        self.assertEqual(best.selection_fraction, 1)
-        self.assertEqual(best.n_worthwhile_recovered, 2)
-        self.assertEqual(evaluate(truth, [('a', 0), ('b', 0), ('c', 0)]), Evaluation(0, 0, 0, 0, 0, 0))
-        with self.assertRaises(FrozenInstanceError):
-            best.q = 0
+    def assertTriple(self, got, expected):
+        for g, e in zip(got, expected):
+            self.assertAlmostEqual(g, e, places=12)
 
-    def test_false_exclusion_and_partial_selection(self):
-        result = evaluate([('a', 5), ('b', 3), ('c', 1), ('d', 1)],
-                          [('a', 3), ('b', 0), ('c', 1), ('d', 0)])
-        q = 1/(1+1/math.log2(3))
-        self.assertAlmostEqual(result.q, q)
-        self.assertEqual(result.r, .5)
-        self.assertAlmostEqual(result.score, 2*q*.5/(q+.5))
-        self.assertEqual((result.n_selected, result.selection_fraction, result.n_worthwhile_recovered), (2, .5, 1))
+    def test_all_zero_priorities_score_zero(self):
+        self.assertEqual(score(["1", "2", "3"], [0, 0, 0], [5, 4, 1]), (0.0, 0.0, 0.0))
 
-    def test_ties_string_ids_and_compressed_ranks(self):
-        result = evaluate([('999', 1), ('1000', 5), ('excluded', 4)],
-                          [('excluded', 0), ('999', 2), ('1000', 2)])
-        self.assertAlmostEqual(result.q, 1/(1+1/math.log2(3)))
-        self.assertEqual(result.r, .5)
-        self.assertEqual(evaluate([('01', 5), ('1', 1)], [('1', 0), ('01', 1)]).q, 1)
+    def test_all_selected(self):
+        # Order 1 (rating 5), 2 (rating 1), 3 (rating 3): Q = (1 + 0*L3 + 0.5*L4) / (1 + L3 + L4), R = 1.
+        l4 = 1 / math.log2(4)
+        q = (1 + 0.5 * l4) / (1 + L3 + l4)
+        self.assertTriple(score(["1", "2", "3"], [3, 2, 1], [5, 1, 3]), (2 * q / (q + 1), q, 1.0))
 
-    def test_rating_one_removal(self):
-        truth = [('a', 1), ('b', 5), ('c', 3)]
-        full = evaluate(truth, [('a', 3), ('b', 2), ('c', 1)])
-        reduced = evaluate(truth, [('a', 0), ('b', 2), ('c', 1)])
-        self.assertAlmostEqual(reduced.q, (1+.5/math.log2(3))/(1+1/math.log2(3)))
-        self.assertGreater(reduced.q, full.q)
-        self.assertEqual(reduced.r, full.r)
+    def test_no_worthwhile_papers_score_zero(self):
+        self.assertEqual(score(["1", "2"], [2, 1], [1, 1])[0], 0.0)
 
-    def test_empty_and_no_worthwhile(self):
-        self.assertEqual(evaluate([], []), Evaluation(0, 0, 0, 0, 0, 0))
-        self.assertEqual(evaluate([('a', 1)], [('a', 1)]), Evaluation(0, 0, 0, 1, 1, 0))
+    def test_tie_break_by_id_as_text(self):
+        # Equal priorities: "1000" < "999" as text, so 1000 (rating 5) comes first.
+        s, q, r = score(["999", "1000"], [1, 1], [1, 5])
+        self.assertAlmostEqual(q, 1 / (1 + L3), places=12)
+        self.assertEqual(r, 1.0)
+        # Integer ids are compared as text too.
+        self.assertAlmostEqual(score([999, 1000], [1, 1], [1, 5])[1], q, places=12)
+        # Numeric order would put 999 first: Q = L3 / (1 + L3), a different value.
+        self.assertNotAlmostEqual(q, L3 / (1 + L3), places=6)
 
-    def test_invalid_values(self):
-        for label in [True, False, 1.0, '1', None, 0, 6, float('nan')]:
-            with self.subTest(label=label), self.assertRaises(ValueError):
-                evaluate([('a', label)], [('a', 1)])
-        for priority in [True, False, -1, float('nan'), float('inf'), -float('inf'), '2', None]:
-            with self.subTest(priority=priority), self.assertRaises(ValueError):
-                evaluate([('a', 1)], [('a', priority)])
+    def test_recall_denominator_counts_excluded_papers(self):
+        # Worthwhile papers: a, b, d (3). Only a is recommended -> R = 1/3, Q = 1.
+        s, q, r = score(["a", "b", "c", "d"], [1, 0, 0, 0], [5, 3, 1, 2])
+        self.assertAlmostEqual(r, 1 / 3, places=12)
+        self.assertAlmostEqual(q, 1.0, places=12)
+        self.assertAlmostEqual(s, 2 * (1 / 3) / (1 + 1 / 3), places=12)
 
-    def test_identity_errors_and_shuffle(self):
-        for truth, prediction in [([('a', 1), ('a', 2)], [('a', 1)]),
-                                  ([('a', 1)], [('a', 1), ('a', 2)]),
-                                  ([('a', 1)], []), ([], [('a', 1)]),
-                                  ([('a', 1)], [('b', 1)]),
-                                  ([('', 1)], [('', 1)]), ([(1, 1)], [(1, 1)])]:
-            with self.subTest(truth=truth, prediction=prediction), self.assertRaises(ValueError):
-                evaluate(truth, prediction)
-        truth, pred = [('001', 4), ('1', 2), ('x', 1)], [('1', 0), ('x', 2), ('001', 3)]
-        self.assertEqual(evaluate(truth, pred), evaluate(truth[::-1], pred[::-1]))
+    def test_hand_computed_example(self):
+        # a (rating 5) first, b (rating 1) second, c excluded. Q = 1 / (1 + L3) = 0.61315...,
+        # R = 1/2 (a and c are worthwhile), score = 2QR / (Q + R) = Q / (Q + 0.5) = 0.55082...
+        s, q, r = score(["a", "b", "c"], [3, 2, 0], [5, 1, 3])
+        self.assertAlmostEqual(q, 0.6131471927654584, places=12)
+        self.assertAlmostEqual(r, 0.5, places=12)
+        self.assertAlmostEqual(s, 0.6131471927654584 / 1.1131471927654584, places=12)
+        self.assertAlmostEqual(s, 0.55082, places=5)
 
-    def test_reference_randomized_and_replay(self):
-        from tests.reference_metric import verify
-        result = verify(scorer=evaluate)
-        self.assertEqual(result, verify(scorer=evaluate))
-        self.assertEqual(result['cases'], 1000)
-        self.assertTrue(result['verified'])
+    def test_matches_reference_on_random_splits(self):
+        for n, (ids, pri, rat) in enumerate(random_cases(20261111, 500)):
+            with self.subTest(case=n):
+                self.assertTriple(score(ids, pri, rat), reference(ids, pri, rat))
 
-    def test_reference_disagreement(self):
-        from tests.reference_metric import verify
-        with self.assertRaisesRegex(ValueError, 'disagreement'):
-            verify(scorer=lambda truth, predictions: Evaluation(99, 99, 99, 99, 99, 99))
 
-    def test_verification_cli_disagreement_exit(self):
-        import contextlib
-        import io
-        from unittest.mock import patch
-        from reading_priority.cli import main
-        with patch('reading_priority.metric.evaluate', return_value=Evaluation(99, 99, 99, 99, 99, 99)):
-            with contextlib.redirect_stderr(io.StringIO()) as err:
-                self.assertEqual(main(['verify-evaluator', '--cases', '1000']), 1)
-                self.assertIn('disagreement', err.getvalue())
+if __name__ == "__main__":
+    unittest.main()

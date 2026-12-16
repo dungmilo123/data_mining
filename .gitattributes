@@ -1,0 +1,3 @@
+# Keep CSV bytes exactly as committed: the dataset SHA-256s (datasets/README.md) and the
+# containers' expected_md5 are computed on these exact line endings (some files are CRLF).
+*.csv -text

@@ -1,261 +1,83 @@
-#!/usr/bin/env python3
-"""Normalise the competition CSV files into clean, parseable CSVs.
+"""Verify the competition inputs in datasets/ (read-only; nothing is converted or written).
 
-`datasets/Test.csv` is not actually a CSV: it was saved from TextEdit as Rich
-Text Format, so every row ends with an RTF line continuation (`\\` + newline)
-behind an RTF header. This script strips that wrapper, validates the result and
-writes `datasets/test_formatted.csv`.
+Our test.csv is already a clean CSV (no RTF wrapper), so there is nothing to prepare: with or without
+--check the script only validates the files and prints their SHA-256.
 
-Usage:
-    uv run python scripts/prepare_data.py
-    uv run python scripts/prepare_data.py --src datasets/Test.csv --out datasets/test_formatted.csv
+Checks: the four files exist and their SHA-256 matches reading_priority.data.SHA256; raw columns
+exactly id,title,venue,year,authors,doi (+ Label for train); 2,494 train / 596 test rows; unique ids;
+train and test ids disjoint; labels are integers 1-5; the enriched files have the same ids in the
+same order as the raw files plus the metadata columns the code uses.
+
+Usage:  uv run --frozen python scripts/prepare_data.py --check      (exit code 1 on any failed check)
 """
-
-from __future__ import annotations
-
 import argparse
-import csv
-import io
-import re
 import sys
-import os
-import tempfile
 from pathlib import Path
 
-EXPECTED_HEADER = ["id", "title", "venue", "year", "authors", "doi"]
-EXPECTED_ROWS = 596
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import pandas as pd  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'src'))
-from reading_priority.data import load_papers, load_template, check_identities, parse_papers
-DEFAULT_SRC = ROOT / "datasets" / "Test.csv"
-DEFAULT_OUT = ROOT / "datasets" / "test_formatted.csv"
-TRAIN = ROOT / "datasets" / "train.csv"
+from reading_priority.data import (DATASETS, LABEL, N_TEST, N_TRAIN, RAW_COLUMNS, SHA256,  # noqa: E402
+                                   TEST_CSV, TEST_ENRICHED, TRAIN_CSV, TRAIN_ENRICHED, sha256)
 
-_CONTROL_WORD = re.compile(r"\\([a-zA-Z]+)(-?\d+)?[ ]?")
-_UNICODE_ESCAPE = re.compile(r"\\u(-?\d+)[ ]?")
+# Enriched columns read by src/reading_priority (baseline one-hot, fine-tune text variants, embeddings).
+ENRICHED_USED = ["is_paper", "record_type", "paper_type", "publication_status", "venue_full_name", "abstract"]
 
 
-def looks_like_rtf(raw: str) -> bool:
-    return raw.lstrip().startswith("{\\rtf")
-
-
-def rtf_unescape(text: str) -> str:
-    """Convert an RTF body into plain text.
-
-    Handles ``\\{``, ``\\}``, ``\\\\``, ``\\'hh`` (cp1252 bytes), ``\\uNNNN``,
-    backslash-newline paragraph breaks, and formatting control words. Unicode
-    fallback counts 0/1 are supported; other counts fail explicitly.
-    """
-    out: list[str] = []
-    pending = bytearray()
-    i, n = 0, len(text)
-    unicode_fallback_count = 1
-
-    def flush() -> None:
-        if pending:
-            out.append(pending.decode("cp1252", "strict"))
-            pending.clear()
-
-    while i < n:
-        ch = text[i]
-
-        if ch == "\\":
-            nxt = text[i + 1] if i + 1 < n else ""
-
-            if not nxt:
-                raise ValueError("trailing RTF backslash")
-            if nxt == "'":  # \'hh -> single cp1252 byte
-                token = text[i + 2 : i + 4]
-                if not re.fullmatch(r"[0-9a-fA-F]{2}", token):
-                    raise ValueError("malformed RTF hex escape")
-                pending.append(int(token, 16))
-                i += 4
-                continue
-
-            if nxt in "\\{}":  # escaped literal
-                flush()
-                out.append(nxt)
-                i += 2
-                continue
-
-            if nxt in "\r\n":  # backslash + newline == paragraph break
-                flush()
-                out.append("\n")
-                i += 2
-                if nxt == "\r" and i < n and text[i] == "\n":
-                    i += 1
-                continue
-
-            if nxt == "u":  # \uNNNN? (negative values are signed 16-bit)
-                m = _UNICODE_ESCAPE.match(text, i)
-                if m:
-                    flush()
-                    code = int(m.group(1))
-                    if not -32768 <= code <= 65535:
-                        raise ValueError("RTF unicode value out of range")
-                    if code < 0:
-                        code += 65536
-                    out.append(chr(code))
-                    i = m.end()
-                    for _ in range(unicode_fallback_count):
-                        if i >= n or text[i] in '{}\r\n':
-                            raise ValueError('missing RTF Unicode fallback character')
-                        if text[i] == "\\":
-                            if text[i+1:i+2] == "'" and re.fullmatch(r'[0-9a-fA-F]{2}', text[i+2:i+4]):
-                                i += 4
-                            elif text[i+1:i+2] in ('{', '}', "\\"):
-                                i += 2
-                            else:
-                                raise ValueError('unsupported RTF Unicode fallback escape')
-                        else:
-                            i += 1
-                    continue
-
-            m = _CONTROL_WORD.match(text, i)  # other control words: drop
-            if m:
-                flush()
-                if m.group(1) == 'uc':
-                    if m.group(2) not in ('0', '1'):
-                        raise ValueError('unsupported RTF Unicode fallback count')
-                    unicode_fallback_count = int(m.group(2))
-                elif m.group(1) == 'u':
-                    raise ValueError('malformed RTF Unicode escape')
-                elif m.group(1) in {"par", "line"}:
-                    out.append("\n")
-                elif m.group(1) == "tab":
-                    out.append("\t")
-                i = m.end()
-                continue
-
-            raise ValueError(f"unsupported RTF control symbol: {nxt!r}")
-
-        if ch == "{":
-            raise ValueError('unsupported RTF subgroup inside CSV payload')
-        if ch == "}":
-            i += 1
-            continue
-
-        flush()
-        out.append(ch)
-        i += 1
-
-    flush()
-    return "".join(out)
-
-
-def extract_body(raw: str) -> str:
-    """Return the CSV payload from a (possibly) RTF-wrapped file."""
-    if not looks_like_rtf(raw):
-        return raw
-
-    # Validate balanced groups, skipping escaped literals/hex sequences.
-    depth, i = 0, 0
-    while i < len(raw):
-        if raw[i] == "\\":
-            if i + 1 == len(raw):
-                raise ValueError("trailing RTF backslash")
-            i += 4 if raw[i+1] == "'" else 2
-            continue
-        if raw[i] == "{":
-            depth += 1
-        elif raw[i] == "}":
-            depth -= 1
-            if depth < 0 or (depth == 0 and raw[i+1:].strip()):
-                raise ValueError("malformed RTF groups")
-        i += 1
-    if depth:
-        raise ValueError("unbalanced RTF groups")
-    start = raw.find("id,title")
-    if start == -1:
-        raise ValueError("could not locate the 'id,title' header inside the RTF payload")
-    body = rtf_unescape(raw[start:]).strip()
-    # Recombine UTF-16 surrogate pairs; reject lone surrogates.
-    return body.encode('utf-16', 'surrogatepass').decode('utf-16')
-
-
-def parse_csv(text: str):
-    """Use the shared strict loader; expose compatible header/row records."""
-    from dataclasses import asdict
-    dataset = parse_papers(text, source='decoded test')
-    return EXPECTED_HEADER, [{k: str(v) for k, v in asdict(p).items()} for p in dataset.papers]
-
-
-def validate(rows, header):
+def check():
     problems = []
-    if header != EXPECTED_HEADER:
-        problems.append(f'header is {header}, expected {EXPECTED_HEADER}')
-    if len(rows) != EXPECTED_ROWS:
-        problems.append(f'{len(rows)} data rows, expected {EXPECTED_ROWS}')
+
+    def need(ok, msg):
+        if not ok:
+            problems.append(msg)
+        return ok
+
+    for name, digest in SHA256.items():
+        f = DATASETS / name
+        if not need(f.exists(), f"{f} missing"):
+            continue
+        got = sha256(f)
+        need(got == digest, f"{name}: sha256 {got} != expected {digest}")
+        print(f"{name:<32} sha256 {got}  {'OK' if got == digest else 'MISMATCH'}")
+    if problems:
+        return problems
+
+    need(not TEST_CSV.read_bytes().lstrip().startswith(b"{\\rtf"), "test.csv is RTF-wrapped")
+    raw = {"train": pd.read_csv(TRAIN_CSV, dtype=str, keep_default_na=False),
+           "test": pd.read_csv(TEST_CSV, dtype=str, keep_default_na=False)}
+    enr = {"train": pd.read_csv(TRAIN_ENRICHED), "test": pd.read_csv(TEST_ENRICHED)}
+    for part, n, cols in (("train", N_TRAIN, RAW_COLUMNS + [LABEL]), ("test", N_TEST, RAW_COLUMNS)):
+        df, e = raw[part], enr[part]
+        need(list(df.columns) == cols, f"{part}.csv columns {list(df.columns)} != {cols}")
+        need(len(df) == n, f"{part}.csv: {len(df)} rows, expected {n}")
+        need(df["id"].is_unique and (df["id"].str.strip() != "").all(), f"{part}.csv: ids not unique / empty")
+        need(len(e) == n, f"{part} enriched: {len(e)} rows, expected {n}")
+        need((e["id"].astype(str).to_numpy() == df["id"].to_numpy()).all(),
+             f"{part} enriched: ids differ from {part}.csv (or another order)")
+        missing = [c for c in cols + ENRICHED_USED if c not in e.columns]
+        need(not missing, f"{part} enriched: missing columns {missing}")
+        print(f"{part:<5}: {len(df)} rows, raw columns {','.join(df.columns)}; enriched {e.shape[1]} columns")
+    lab = raw["train"][LABEL]
+    if need(lab.str.fullmatch(r"[1-5]").all(), "train.csv: Label not an integer 1-5"):
+        counts = lab.astype(int).value_counts().sort_index().to_dict()
+        print(f"labels: {counts}  (rating > 1: {(lab.astype(int) > 1).mean():.1%})")
+        need((enr["train"][LABEL].to_numpy() == lab.astype(int).to_numpy()).all(),
+             "train enriched: Label differs from train.csv")
+    need(not set(raw["train"]["id"]) & set(raw["test"]["id"]), "train and test ids overlap")
     return problems
 
 
-def protected_output(out, src):
-    protected = (src, TRAIN, DEFAULT_SRC, ROOT / 'datasets' / 'Submission.csv')
-    for path in protected:
-        if out.resolve() == path.resolve() or (out.exists() and path.exists() and out.samefile(path)):
-            raise ValueError(f'protected source destination: {out}')
-
-
-def prepare(src, out, check=False):
-    """Validate before writing; check compares typed fields without writing.
-
-    Supports the supplied TextEdit export and tested escape forms, rather than
-    arbitrary RTF documents. Malformed/unsupported escapes fail explicitly.
-    Raw/train/template paths and symlink/hardlink aliases are protected.
-    """
-    protected_output(out, src)
-    raw = src.read_text(encoding='utf-8')
-    header, rows = parse_csv(extract_body(raw))
-    problems = validate(rows, header)
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--check", action="store_true", help="validate datasets/ (also the default action)")
+    ap.parse_args()
+    problems = check()
     if problems:
-        raise ValueError('; '.join(problems))
-    text = io.StringIO(newline='')
-    writer = csv.DictWriter(text, fieldnames=EXPECTED_HEADER, lineterminator='\n')
-    writer.writeheader()
-    writer.writerows(rows)
-    payload = text.getvalue()
-    decoded = parse_papers(payload, source=str(src))
-    check_identities(load_papers(TRAIN, True), decoded,
-                     load_template(ROOT / 'datasets' / 'Submission.csv'))
-    if check:
-        existing = load_papers(out)
-        if existing != decoded:
-            raise ValueError(f'decoded records differ from {out}')
-        return len(rows)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    temp_path = None
-    try:
-        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='',
-                                         dir=out.parent, delete=False) as fh:
-            temp_path = Path(fh.name)
-            fh.write(payload)
-            fh.flush()
-            os.fsync(fh.fileno())
-        if load_papers(temp_path) != decoded:
-            raise ValueError('temporary output validation failed')
-        protected_output(out, src)
-        os.replace(temp_path, out)
-    finally:
-        if temp_path is not None:
-            temp_path.unlink(missing_ok=True)
-    return len(rows)
-
-
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--src', type=Path, default=DEFAULT_SRC)
-    ap.add_argument('--out', type=Path, default=DEFAULT_OUT)
-    ap.add_argument('--check', action='store_true', help='read-only comparison to --out')
-    args = ap.parse_args(argv)
-    try:
-        count = prepare(args.src, args.out, args.check)
-    except (ValueError, OSError, UnicodeError, csv.Error) as exc:
-        print(f'error: {exc}', file=sys.stderr)
+        print("FAILED:\n  " + "\n  ".join(problems))
         return 1
-    print(f'{"verified" if args.check else "wrote"} {args.out}: {count} records')
+    print("datasets/ OK")
     return 0
 
 
-if __name__ == '__main__':
-    raise SystemExit(main())
+if __name__ == "__main__":
+    sys.exit(main())
