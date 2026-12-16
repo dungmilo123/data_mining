@@ -1,197 +1,323 @@
-# Reading-Priority Ranking — Title Ensemble + Ranking-Loss Fine-Tuned MiniLM
+# Reading-Priority Ranking — Assignment Data Mining — 261
 
 Kaggle course assignment **"Assignment Data Mining — 261"**
-([competition](https://www.kaggle.com/competitions/assignment-data-mining-261); condensed rules in
-`assignment_data_mining_261.md`). Given **2,494 papers rated 1–5** by one reader
-(`datasets/train.csv`), give each of the **596 unrated test papers** (`datasets/test.csv`) a reading
-priority: `0` = exclude, higher = read sooner. The labels model one person's reading preference, not
-scientific quality.
+([competition page](https://www.kaggle.com/competitions/assignment-data-mining-261); condensed local
+rules in `assignment_data_mining_261.md`). Given **2,494 papers rated 1–5** by one reader
+(`datasets/train.csv`), assign each of the **596 unrated test papers** (`datasets/test.csv`) a
+reading priority: `0` excludes the paper, a positive value recommends it, and a larger value means
+read sooner. The competition metric is the harmonic mean of position-weighted relevance and
+coverage of papers rated above 1.
+
+## Current Branch Submission (`monoz2509k`)
+
+This file documents the actual submission state on branch **`monoz2509k`**. The latest submission
+commit is **`04728000ed66ed014cb3628dd1a5f2243854dbba`** (short `0472800`, message
+`0.67369 named khoalepairrl2`). That commit adds the isolated container:
+
+- **Container:** `_submited_container/khoalemodel_pair_l2/`
+- **Method:** `khoalemodel_pair_l2` (TF-IDF Ridge + MPNet SVR + SPECTER2 dual SVR + MiniLM pairwise
+  ranker + BGE-small pairwise ranker, with L2-regularized projected-gradient ensemble weights and a
+  top-64% selection policy)
+- **Submission CSV:** `_submited_container/khoalemodel_pair_l2/khoalemodel_pair_l2.csv`
+  (`id,priority`, 596 test rows + header; 381 positive priorities, all positive values distinct;
+  MD5 `1b7de10144cda20a5b29cb5faf8a8253`; SHA-256
+  `893be261cfd193a006faa96b438f664e2c7ffa52cf61c1ed8de8f82868340df3`)
+- **Repository:** https://github.com/dungmilo123/data_mining (branch
+  `monoz2509k`: https://github.com/dungmilo123/data_mining/tree/monoz2509k)
+- **Kaggle team name:** **[TO FILL: not recorded in the repository or git history]**
+- **Kaggle submission identifier(s):** **[TO FILL: not recorded in the repository or git history]**
+
+Historical containers `title-emb_ensemble` (v1), `mse-ft-minilm_ensemble` (v2),
+`rank-ft-minilm_ensemble` (v3a), and `rank-ft-3avg_ensemble` (v3c) remain in the tree for evidence
+and comparison. Earlier versions of this README called v3c the main submission; that statement is
+stale for the current `monoz2509k` branch. `CLAUDE.md` and `method-log.md` also retain the earlier
+project-history wording and have no `khoalemodel_pair_l2` row. The report in `report/` documents
+the actual branch submission and flags these documentation discrepancies.
+
+**Public leaderboard note.** `_submited_container/khoalemodel_pair_l2/score.json` records
+`"public_lb": null`, and `abstract.md` says "No public result is available." The commit message of
+`0472800` contains `0.67369 named khoalepairrl2`; this value is unverified commit-message metadata,
+not an audited leaderboard record, and was not used for tuning. The private leaderboard is unknown.
 
 ## Exact Evaluation Metric
 
 Within each 298-paper hidden test split (Public and Private, scored separately):
 
 1. Exclude papers with `priority == 0`.
-2. Sort the recommended papers (`priority > 0`) by `priority` descending, breaking ties by `id` as
-   **text** ascending (`"1000" < "999"`). Positions start at $r = 1$.
-3. Relevance over the $m$ recommended papers (not normalised against an ideal ranking):
+2. Sort recommended papers (`priority > 0`) by descending `priority`, breaking ties by ascending
+   `id` as **text** (`"1000" < "999"`). Positions start at $r = 1$.
+3. Relevance over the $m$ recommended papers (not normalized against an ideal ranking):
    $$g_r = \frac{\text{Label}_r - 1}{4}, \quad w_r = \frac{1}{\log_2(r + 1)}, \quad Q = \frac{\sum_{r=1}^{m} w_r g_r}{\sum_{r=1}^{m} w_r}$$
    ($Q = 0$ if $m = 0$).
-4. Coverage = recall of all worthwhile papers ($\text{Label} > 1$) of the split, counted **before**
+4. Coverage is recall of all worthwhile papers ($\text{Label} > 1$) in the split, counted before
    exclusion:
    $$R = \frac{\#\{\text{recommended papers with Label} > 1\}}{\#\{\text{papers in the split with Label} > 1\}}$$
-5. $\text{Score} = \frac{2QR}{Q+R}$ if $Q > 0$ and $R > 0$, else $0$.
+5. $\text{Score} = \frac{2QR}{Q+R}$ if $Q > 0$ and $R > 0$, otherwise $0$.
 
-Local copy: `src/reading_priority/metric.py` (`score(ids, priority, rating) -> (score, Q, R)`), checked
-against an independent implementation in `tests/test_metric.py`. Reference points on train:
-recommend everything 0.530, perfect ordering 0.759.
+Local implementation: `src/reading_priority/metric.py` (`score(ids, priority, rating) -> (score, Q, R)`),
+checked against an independent implementation in `tests/test_metric.py`. Reference points on train:
+recommend everything = 0.530 ($Q=0.360$, $R=1.000$); perfect order over all papers = 0.591;
+perfect selection plus perfect order = 0.759.
 
-## Data
+## Input Files and Additional Data
 
-- `datasets/` holds the four input CSVs unchanged (see `datasets/README.md` for sources and SHA-256;
-  `scripts/prepare_data.py --check` verifies them). Raw columns: `id,title,venue,year,authors,doi`
-  (+ `Label` in train). The `*_enriched_reviewed_v3.csv` files add ~40 metadata columns (same ids and
-  order); the models use `is_paper`, `record_type`, `paper_type`, `publication_status`.
-- Labels `1:903, 2:514, 3:438, 4:367, 5:272`; 63.8% are worthwhile (`Label > 1`).
-- Venues (logic, KR and verification conferences): train `kr 661, cav 657, lics 604, iclp 456,
-  lpnmr 116`; test `cav 221, lics 187, kr 151, lpnmr 37` (no `iclp`).
-- Labels follow title topics (ML, neural, XAI, ASP and probabilistic score high). Abstracts and tags
-  hurt (as TF-IDF and as embeddings); author features add nothing. Duplicate titles in train can
-  carry different labels, so the labels are noisy. Some rows are front matter or invited talks
-  (`is_paper == False`); they are pushed to the bottom.
+All competition inputs are committed and read-only:
 
-## Best Model: v3c (`rank-ft-3avg_ensemble`)
+| File | Rows | Source / notes |
+| --- | ---: | --- |
+| `datasets/train.csv` | 2,494 | Kaggle competition Data tab; columns `id,title,venue,year,authors,doi,Label` |
+| `datasets/test.csv` | 596 | Same columns minus `Label` |
+| `datasets/train_enriched_reviewed_v3.csv` | 2,494 | Metadata-enriched copy, same ids/order, 46 columns (`is_paper`, `record_type`, `paper_type`, `publication_status`, `abstract`, `tldr`, `keywords`, `topics`, ...). Origin is not recorded in the repo. |
+| `datasets/test_enriched_reviewed_v3.csv` | 596 | Same enriched copy for test, 45 columns |
 
-v3c is v3a (`rank-ft-minilm_ensemble`, now the fallback) with its single ranking fine-tune replaced
-by the mean of three:
+Sources and expected SHA-256 hashes are listed in `datasets/README.md`; verify them with:
 
-1. **v1 ensemble** (`_submited_container/title-emb_ensemble/`): Ridge (1.0), RBF SVR (0.5),
-   similarity-weighted kNN on bge-large (0.5) and multinomial logistic regression as an expected
-   rating (0.5), on title embeddings of six pretrained sentence models + word/char TF-IDF of the title
-   + one-hot metadata.
-2. **Ranking-loss fine-tunes** (total weight 2.5, 2.5 / 3 each): `all-MiniLM-L6-v2` with seed offsets
-   0 and 100 and `BAAI/bge-small-en-v1.5`, each + mean pooling + linear head on
-   `"<venue> | <title>"`, 4 epochs, trained with a gain-weighted pairwise logistic loss
-   `(y_i - y_j) * softplus(-(s_i - s_j))` over the pairs of each batch. Each one's scores are calibrated
-   to the label scale without test labels (per-fold z-score + linear map fitted on the other folds).
-3. **Selection policy**: the blend's cutoff for priority 0 maximises the metric on the 5-fold
-   out-of-fold blend; 355 of 596 test papers (59.6%) get a positive, distinct priority.
+```bash
+uv sync --frozen
+uv run --frozen python scripts/prepare_data.py --check
+```
 
-Why v3c is the main submission (since 2026-11-11): cross-fit 0.6604 vs 0.6597 for v3a (+0.0007);
-paired bootstrap +0.0012 ± 0.0026, v3c wins 65% of resamples; public LB 0.67141 vs 0.66804 (+0.0034),
-the same direction but within noise (one public score on 298 rows has SD ≈ 0.02). v3c was chosen for
-lower variance across seeds and backbones, not for a measured gain, and was fixed before its public
-feedback, which was not used to build or tune it.
+Dataset facts computed from the committed CSVs: labels `1:903, 2:514, 3:438, 4:367, 5:272`
+(63.8% worthwhile, Label > 1). Venues in train: `kr 661, cav 657, lics 604, iclp 456, lpnmr 116`;
+test: `cav 221, lics 187, kr 151, lpnmr 37` (no `iclp` in test). Train years 2016–2026 (one 2026
+row); test years 2016–2025. Titles average 8.4 words (train) and 8.3 words (test); `authors` is
+filled 92.3% / 93.1%. Exact duplicate titles in train: 5 groups (14 rows); after normalization:
+6 groups (16 rows), including 2 conflicting-label groups (labels 3 vs 5 and 4 vs 3). The enriched
+copies contain 90 train / 17 test non-paper rows (`is_paper == false`; 85 of 90 train non-papers
+are labeled 1). The current branch model uses only the raw competition inputs (titles, venues) and
+no enriched text fields; abstracts, tags, and author features did not help in the recorded
+experiments. No additional external training data is used.
 
-**v3a fallback** (`_submited_container/rank-ft-minilm_ensemble/`, previous main submission): the same
-with only the MiniLM seed-0 ranking fine-tune at weight 2.5; 363 of 596 test papers (60.9%) selected.
+## Environment Setup, Dependency Versions, and Seeds
 
-Course techniques: regression (Ridge, SVR, kNN, fine-tuned scorers) and classification (logistic
-regression).
+The project uses **uv** with Python pinned by `pyproject.toml` to `>=3.12,<3.13` and a locked
+`uv.lock`. CPU-only PyTorch comes from the explicit `pytorch-cpu` index. Install with:
 
-## Validation Evidence
+```bash
+uv sync --frozen
+```
 
-Protocol (**cross-fit CV**): one 5-fold out-of-fold run on the 2,494 train rows
-(`StratifiedKFold(5, shuffle=True, random_state=42)`, the "seed-0 folds"); each fold is scored with the
-cutoff tuned only on the other four folds, averaged over 200 random 298-row subsets
-(`reading_priority.crossfit.crossfit_score`). Full nested CV with fine-tuning was too slow on CPU.
+Pinned versions in `pyproject.toml`: `numpy==2.5.4`, `scipy==1.18.1`, `pandas==3.1.0`,
+`scikit-learn==1.9.1`, `sentence-transformers==6.2.0`, `torch==2.14.1`, `transformers==5.20.2`,
+`tokenizers==0.23.3`, `huggingface-hub==2.3.0`, `safetensors==0.8.0`, `nbformat==5.11.1`.
+The recorded from-scratch v1–v3c reproduction (2026-11-12) ran under Python 3.12.16,
+torch 2.14.1+cpu, scikit-learn 1.9.1, pandas 3.1.0, numpy 2.5.4 with `DM_THREADS=4`,
+`DM_WORKERS=1`.
 
-| Model | Folder | Cross-fit score | Q / R | Paired bootstrap | Selected (test) | Public LB |
-|---|---|---:|---:|---:|---:|---:|
-| v1 title ensemble | `title-emb_ensemble` | 0.6518 (nested 5×3 CV: 0.652) | 0.5443 / 0.8155 | — | 62.6% | 0.66185 |
-| v2 + MSE fine-tune | `mse-ft-minilm_ensemble` | 0.6565 (better than v1 on 5/5 folds) | 0.5500 / 0.8151 | — | 63.3% | 0.66478 |
-| v3a + ranking fine-tune (fallback) | `rank-ft-minilm_ensemble` | 0.6597 (≥ v2 on 5/5 folds) | 0.5561 / 0.8115 | vs v2: +0.0022 ± 0.0030, wins 76% | 60.9% | 0.66804 |
-| **v3c, 3 ranking fine-tunes (main)** | `rank-ft-3avg_ensemble` | **0.6604** | 0.5571 / 0.8118 | vs v3a: +0.0012 ± 0.0026, wins 65% | 59.6% | **0.67141** |
+Fixed random seeds used in the selected branch container:
 
-- Cross-fit scores, Q/R and selection shares were re-run from the artifacts cache on 2026-11-11 under
-  the uv environment (`run.py score`). The nested-CV and bootstrap numbers are copied from the project
-  notes (`CLAUDE.md`) and were **not** re-run here.
-- Noise level: the SD of one cross-fit score (2,494 rows) is about 0.007, and seed choice alone moves it
-  ~0.002, so differences of a few thousandths are noise; one public score on 298 rows has an SD of
-  roughly 0.02, so public-LB differences are noise too. The public LB order (v1 < v2 < v3a < v3c)
-  matches the local order; public scores were never used for tuning (v3c's public score, user-reported
-  2026-11-11, only confirmed a candidate fixed beforehand).
-- Plateau: the score depends mostly on the binary decision (Label > 1, AUC ≈ 0.82). Perfect selection
-  with our order would reach 0.762, perfect order within our selection only 0.679. All methods tried
-  are in `method-log.md`.
-- Submission files: v1 md5 `e2cea76b…`, v2 `f22381f2…` (cache rebuild of the uploaded
-  `submission_v2.csv`, same selection and order, see its `abstract.md`), v3a `8594aa09…` (identical to
-  the uploaded file), v3c `03e6108d…`. Private leaderboard: unknown.
-- From-scratch reproduction (finished 2026-11-12): the whole chain (steps 1–5 below, then
-  `scripts/eval_blend.py`) re-run into an empty `DM_ARTIFACTS=D:/Edu/dm/artifacts_uv` under uv
-  (Python 3.12.16, torch 2.14.1+cpu, scikit-learn 1.9.1, pandas 3.1.0, numpy 2.5.4; `DM_THREADS=4
-  DM_WORKERS=1`), all exit 0, no warnings. Cross-fit scores identical to 4 decimals, per fold included
-  (v1 0.6518, v2 0.6565, v3a 0.6597, v3c 0.6604); test positives identical (373 / 377 / 363 / 355), the
-  same ids selected in the same order (Spearman 1.000000). The CSV md5s differ only by float noise in the
-  6th decimal (rows differing 29 / 177 / 20 / 19, max abs diff 1e-6 / 4e-6 / 1e-6 / 1e-6; fresh md5s
-  v1 `d5c82307…`, v2 `b3604a64…`, v3a `704a9e59…`, v3c `a575fd59…`). The noise comes from knn (max diff
-  1.85e-6), svr (~3e-14) and the MSE fine-tune (3.6e-6); all embeddings, ridge, logit and the three ranking
-  fine-tunes are bit-identical to the recorded cache. So `expected_md5` is tied to the recorded cache in
-  `artifacts/`, not reproducible bit-for-bit from scratch. Details: each container's `score.json` →
-  `reproduction`, which is the committed record of this run: its logs (`artifacts_uv/logs/`) and fresh
-  CSVs (`artifacts_uv/csv/`) are local only and not committed (`*.log` and `artifacts_*/` are
-  git-ignored). With that cache the container tests check selection, order and priorities within 1e-5
-  instead of the exact md5. Compare two CSVs with `scripts/compare_submissions.py A.csv B.csv` (Spearman, shared
-  selections, rows differing, max abs diff).
+| Purpose | Seed / setting |
+| --- | --- |
+| Shared cross-fit folds | `StratifiedKFold(5, shuffle=True, random_state=42)` |
+| Branch config, dataset test split, ensemble optimizer | `seed = 42` |
+| MiniLM pairwise ranker | seed `137` (encoder + permutation), boundary bonus `1.5`, epochs 3–4 averaged |
+| BGE-small pairwise ranker | seed `42`, boundary bonus `0.9`, epochs 3–4 averaged |
+| Grouped-title confirmation | `StratifiedGroupKFold(5, shuffle=True, random_state=20261213)` |
+| Venue-matched draws | seeds `8801..8805` |
+| Inner grouped splits (confirm / matched) | `StratifiedGroupKFold(3, shuffle=True, random_state=42+k)` for outer fold `k` |
+
+## Training and Generating `id,priority`
+
+### Selected branch container `khoalemodel_pair_l2`
+
+`abstract.md` in the container describes the recipe:
+
+- **Word/character TF-IDF Ridge:** word 1–2 and `char_wb` 3–5 TF-IDF of title, Ridge `alpha = 10`,
+  `lsqr` solver, target estimated gain `(Label - 1) / 4`.
+- **MPNet SVR:** precomputed RBF kernel from cosine similarity of frozen MPNet title vectors,
+  SVR `C = 1.2`, `epsilon = 0.045`.
+- **SPECTER2 dual SVR:** proximity and regression SPECTER2 adapters, combined 55% proximity / 45%
+  regression kernel, SVR `C = 2.5`, `epsilon = 0.02`, boundary-emphasized target
+  `(gain + 0.45 * 1[gain > 0]) / 1.45`.
+- **MiniLM-L6 pairwise ranker:** `sentence-transformers/all-MiniLM-L6-v2` with mean pooling and a
+  linear head on `"<venue> | <title>"`; 4 epochs, AdamW, learning rate `4e-5`, batch 48, max length
+  48, pairwise logistic loss weighted by rating difference plus boundary bonus `1.5`; average epochs
+  3 and 4.
+- **BGE-small pairwise ranker:** `BAAI/bge-small-en-v1.5` on title alone; same architecture and
+  schedule, boundary bonus `0.9`.
+
+Each predictor is z-scored across the unlabeled inference batch. The blend weights are learned by
+projected gradient descent on 473,989 within-fold ranking pairs with L2 penalty `0.05`, temperature
+`0.65`, minimum weight `0.01`, 60 steps; frozen weights sum to 1: TF-IDF Ridge `15.57%`, MiniLM
+`28.68%`, MPNet SVR `14.39%`, SPECTER2 SVR `13.73%`, BGE-small `27.63%`. The selection policy keeps
+the top `64%` (`381 / 596` test papers), ranks by blended score with ascending text ID tie-break,
+and maps selected ranks to distinct positive priorities in `(0, 10]`.
+
+Exact commands listed in the container abstract (run from the repository root; POSIX shell syntax):
+
+```bash
+d="_submited_container/khoalemodel_pair_l2"
+uv run --frozen python scripts/embed.py sentence-transformers/all-mpnet-base-v2
+uv run --project experiments/specter2 --frozen python "$d/encode.py"
+uv run --frozen python "$d/run.py" fit
+uv run --frozen python "$d/run.py"
+uv run --frozen python "$d/run.py" score
+uv run --frozen python "$d/run.py" confirm
+uv run --frozen python "$d/run.py" matched
+uv run --frozen python -m unittest discover -s "$d/tests" -v
+```
+
+To retrain the neural rankers from scratch, set `DM_ARTIFACTS` to a fresh directory, rerun the
+encoding commands, then run the following before replay (as documented in `abstract.md`):
+
+```bash
+d="_submited_container/khoalemodel_pair_l2"
+uv run --project experiments/gpu --frozen python "$d/train_mini.py"
+uv run --project experiments/gpu --frozen python "$d/train_bge.py"
+uv run --project experiments/gpu --frozen python "$d/verify_mini.py"
+uv run --project experiments/gpu --frozen python "$d/verify_bge.py"
+```
+
+`run.py` writes `id,priority` to the committed container CSV only if its MD5 matches
+`expected_md5`; use `--out PATH` (or `DM_ARTIFACTS=<dir>`, which writes to `<dir>/csv/`) to test a
+clean re-run without touching the committed file. `run.py` mode `predict` (the default) builds the
+CSV; `fit` refits weights and fraction; `score`, `confirm`, `matched` write validation JSON;
+`--baseline` replays the previous `0.04` penalty validation path; `--cutoff-trial` replays the
+earlier threshold experiment. Committed `rank_outputs.json` and `mini_outputs.json` hold saved
+neural-ranker predictions for 46 splits so replay does not require neural retraining when the shared
+embedding caches are available.
+
+## Local Validation Procedure, Expected Results, and Reproduction
+
+The local metric (`src/reading_priority/metric.py`) is evaluated over 200 random 298-row subsets per
+fold to approximate one leaderboard split. Two protocols are used for the selected branch container:
+
+1. **Development cross-fit (`run.py score`):** shared seed-42 5-fold `StratifiedKFold` folds; each
+   fold's cutoff is tuned on the other folds' out-of-fold predictions (200 subsets); weights and
+   selection fraction were fitted using all development folds. Result: **0.66062** (`Q = 0.55125`,
+   `R = 0.82496`; folds `0.65407, 0.66200, 0.66592, 0.65987, 0.66123`). With the actual fixed 64%
+   selection fraction, the development full-fold score is **0.65696** (`Q = 0.55018`, `R = 0.81521`,
+   mean selected `319.0` per fold).
+2. **Grouped-title nested confirmation (`run.py confirm`):** normalized-title groups split by
+   `StratifiedGroupKFold(5, random_state=20261213)`; for each outer fold, weights and fraction are
+   learned on 3 inner grouped folds (`random_state=42+k`) of the outer-training rows. Result:
+   **0.65789** (`Q = 0.55870`, `R = 0.80011`, mean selected `308.0`); equal weights 0.2 score
+   `0.65555` (`Q = 0.56419`, `R = 0.78253`, selected `300.2`); the previous `L2 = 0.04` baseline
+   scores `0.65760` (`Q = 0.55946`, `R = 0.79760`, selected `307.0`).
+3. **Venue-matched nested confirmation (`run.py matched`):** five held-out draws (`seeds 8801..8805`)
+   from train matching the test venue counts, with whole normalized-title groups removed from fit;
+   weights and fraction are learned on 3 inner folds of the remaining rows. Result: **0.62214**
+   (`Q = 0.49428`, `R = 0.84004`, mean selected `393.0`); equal weights 0.2 score `0.62004`
+   (`Q = 0.48930`, `R = 0.84736`, selected `399.6`); the `L2 = 0.04` baseline scores `0.62238`
+   (`Q = 0.49438`, `R = 0.84059`, selected `393.0`). The five draws overlap and are sensitivity
+   checks rather than independent test sets.
+
+The container abstract also reports that `L2 = 0.04` gave development cross-fit `0.65997` versus
+`0.66062` for `L2 = 0.05`, that the same 381 test papers were selected with 159 rank changes, and
+that validation differences are small and mixed with no clear evidence of less overfitting. The
+branch commits the `L2 = 0.05` CSV and JSON; the `L2 = 0.04` CSV is not in the branch.
+
+Expected verification results with the committed files:
+
+```bash
+uv run --frozen python -m unittest discover -s _submited_container/khoalemodel_pair_l2/tests -v
+# Ran 10 tests ... OK (includes submission schema, 381 positives, md5, label-isolation,
+# matched-fold venues/groups, gradients, projection, cache input dependencies, regularization)
+md5sum _submited_container/khoalemodel_pair_l2/khoalemodel_pair_l2.csv
+# 1b7de10144cda20a5b29cb5faf8a8253
+```
+
+The historical v1–v3c containers can also be checked from the recorded cache:
+
+```bash
+uv run --frozen python _submited_container/<method>/run.py          # rebuild CSV from cache
+uv run --frozen python _submited_container/<method>/run.py score    # cross-fit score
+uv run --frozen python scripts/eval_blend.py                        # components and reference blends
+uv run --frozen python -m unittest discover -s tests -t . -v        # shared + container tests, ~30 s
+```
+
+Historical results recorded in each container's `score.json`:
+
+| Model | Folder | Cross-fit | Q / R | Selected (test) | Public LB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| v1 title ensemble | `title-emb_ensemble` | 0.6518 | 0.5443 / 0.8155 | 373 (62.6%) | 0.66185 |
+| v2 + MSE fine-tune | `mse-ft-minilm_ensemble` | 0.6565 | 0.5500 / 0.8151 | 377 (63.3%) | 0.66478 |
+| v3a ranking fine-tune (fallback) | `rank-ft-minilm_ensemble` | 0.6597 | 0.5561 / 0.8115 | 363 (60.9%) | 0.66804 |
+| v3c three ranking fine-tunes (historical main) | `rank-ft-3avg_ensemble` | 0.6604 | 0.5571 / 0.8118 | 355 (59.6%) | 0.67141 |
+
+Noise scale from the project notes: one cross-fit score on 2,494 rows has SD ≈ 0.007, seed choice
+moves it ≈ 0.002, and one public score on 298 rows has SD ≈ 0.02, so differences of a few
+thousandths are within noise. The recorded 2026-11-12 from-scratch run reproduced v1–v3c scores
+per fold, test selections, and order (Spearman 1.000000); CSV MD5s differed only by float noise in
+the 6th decimal (max abs diff ≤ 4e-6), so `expected_md5` is tied to the recorded `artifacts/` cache.
+
+## Hardware, Runtime, and Reproduction Limitations
+
+- **Hardware:** everything was run on CPU; the local GTX 1050 is unsupported by the installed torch
+  build (`reading_priority.device` uses CUDA only when compute capability is at least 7.0). The
+  machine has 8 GB RAM; run one training job at a time (`DM_WORKERS=1` when other applications are
+  open).
+- **Recorded CPU runtimes (2026-11-12 uv reproduction, `DM_THREADS=4 DM_WORKERS=1`):** `embed.py`
+  ~30 min for six models (needs internet once, ~4 GB); `oof_cache.py` ~51 min; ranking fine-tunes
+  `ft_rank` 34 + 11 min (OOF + test), `s100` 31 + 9 min, `bges` 60 + 15 min; v1 `fit` ~10 min,
+  v1 `nested-cv` ~100 min, v2 `train` ~60 min. The branch container has no separately recorded
+  neural-retraining wall time; replay from saved outputs is fast when caches exist.
+- **Missing caches/environments on this branch:** large embedding arrays and model weights are
+  gitignored and not committed (`*.npy`, `*.safetensors`, etc. under `artifacts/` and model caches).
+  `abstract.md`'s retraining commands reference `experiments/specter2` and `experiments/gpu`
+  project directories, and `encode.py` imports the `adapters` package, but those project directories
+  are not present in this branch's tracked tree. `run.py predict` also loads cached embedding
+  matrices for MPNet/SPECTER2 components. A fresh clone can verify the committed CSV and its unit
+  tests, but full end-to-end retraining/replay requires restoring those external environments,
+  model weights, and embedding caches (and internet access for Hugging Face encoders).
+- **Other limitations:** labels are single-reader preferences with conflicting duplicate titles;
+  test has no ICLP papers and over-represents CAV/LICS (lower-priority venues in train), so the
+  venue-matched score (~0.622) is materially lower than random/grouped-title estimates (~0.658–0.660);
+  hidden public/private splits are small; the current branch container has no explicit `is_paper`
+  feature/post-processing rule (earlier v1–v3c pushed non-papers down by 10); and the Kaggle team
+  name and submission identifier are absent from the repository/git history (placeholders above and
+  on the report title page).
+- **Append-only policy:** `_submited_container/` is append-only per `policy.md`. Do not modify
+  existing container folders or any committed `_submited_container/*/*.csv`; add new methods in new
+  folders and keep the exact submitted CSV unchanged.
+
+## Report Deliverable
+
+`report/` contains the English Typst report derived from
+https://github.com/dungmilo123/report_template_hcmut_typst, with the template's `lib/` and `fonts/`
+copied in so it builds standalone in-repo. Source: `report/main.typ`; compiled PDF:
+`report/main.pdf`. Tables and figures are generated from committed CSV/JSON evidence by
+`report/generate_assets.py`:
+
+```bash
+# Regenerate report tables/figures from committed evidence (standard library only)
+uv run --frozen python report/generate_assets.py
+# Build the standalone PDF with bundled fonts (run from repository root)
+typst compile report/main.typ report/main.pdf --font-path report/fonts --root report
+```
+
+The report includes the repository URL, submission commit `0472800`, submission container and CSV
+hashes, metric and validation analysis, error analysis, and reproduction limitations. Clear
+placeholders remain on the title page for instructor/student names and IDs, and in the submission
+details table for the Kaggle team name and submission identifier because they are not recorded in
+the repo or git history.
 
 ## Repository Layout
 
 ```text
 .
 ├── README.md, policy.md, method-log.md, CLAUDE.md, assignment_data_mining_261.md
-├── pyproject.toml, uv.lock    (uv environment: requires-python ">=3.12,<3.13" picks Python 3.12; CPU torch)
-├── datasets/                  (input CSVs, read-only; README.md lists sources and SHA-256)
-├── artifacts/                 (caches, not tracked: emb_*.npy embeddings, oof/ predictions, experiments/)
-├── src/reading_priority/      (shared: data, metric, baseline, embed, finetune, rankloss, crossfit, oof, device, parallel)
-├── scripts/                   (prepare_data, embed, oof_cache, finetune_rank, eval_blend, compare_submissions, build_*_notebook)
-├── experiments/               (one-off experiment scripts behind method-log.md; outputs in artifacts/)
-├── notebooks/                 (generated by scripts/build_*_notebook.py; never edit by hand)
-├── tests/                     (shared tests; test_containers.py also collects every container's tests)
-├── submissions/               (earlier Kaggle uploads named by public score; not tracked, not reproducible)
-└── _submited_container/       (one folder per submitted method; see policy.md)
-    ├── title-emb_ensemble/        v1   (title_emb/)
-    ├── mse-ft-minilm_ensemble/    v2   (mse_ft/)
-    ├── rank-ft-minilm_ensemble/   v3a, fallback (rank_ft/)
-    └── rank-ft-3avg_ensemble/     v3c, main submission (rank_ft3/)
-        each: abstract.md, config.json, run.py, score.json, <method>.csv, <package>/, tests/
+├── pyproject.toml, uv.lock          # uv environment (Python 3.12, CPU torch)
+├── datasets/                        # raw competition CSVs + enriched copies (read-only)
+├── artifacts/                       # small committed evidence JSONs; large caches are gitignored
+├── src/reading_priority/            # shared data, metric, baseline, embed, finetune, rankloss,
+│                                    # crossfit, oof, device, parallel
+├── scripts/                         # prepare_data, embed, oof_cache, finetune_rank, eval_blend,
+│                                    # compare_submissions, build_*_notebook
+├── experiments/                     # one-off experiment scripts behind method-log.md
+├── notebooks/                       # generated notebooks (colab_v2, pipeline_v3a)
+├── tests/                           # shared tests + container collector
+├── report/                          # HCMUT Typst report source, lib/, fonts/, tables/, figures/,
+│                                    # generate_assets.py, main.typ, main.pdf
+└── _submited_container/             # isolated submission containers (append-only)
+    ├── khoalemodel_pair_l2/         # current monoz2509k branch submission (commit 0472800)
+    ├── title-emb_ensemble/          # v1 historical baseline
+    ├── mse-ft-minilm_ensemble/      # v2 historical
+    ├── rank-ft-minilm_ensemble/     # v3a historical fallback
+    └── rank-ft-3avg_ensemble/       # v3c historical main (before monoz2509k update)
 ```
 
-## Reproducible Commands
-
-CPU only (the local GTX 1050 is not supported by the installed torch; `reading_priority.device` uses
-CUDA only for compute capability ≥ 7.0). 8 GB RAM: run one training job at a time.
-
-```bash
-# 1. Environment and data check
-uv sync --frozen
-uv run --frozen python scripts/prepare_data.py --check
-
-# 2. Title embeddings of the 6 models -> artifacts/emb_<model>_title.npy (needs internet once, ~4 GB; ~30 min)
-uv run --frozen python scripts/embed.py
-
-# 3. OOF + test predictions of the v1 models and the MSE fine-tune -> artifacts/oof/ (~51 min)
-uv run --frozen python scripts/oof_cache.py
-
-# 4. Ranking fine-tune (v3a): OOF (~34 min), then the full-train test fit (~11 min)
-uv run --frozen python scripts/finetune_rank.py
-uv run --frozen python scripts/finetune_rank.py --test
-#    v3c only: two more ranking fine-tunes (s100 ~31 + 9 min, bges ~60 + 15 min; OOF + test)
-uv run --frozen python scripts/finetune_rank.py --tag s100 --seed-offset 100
-uv run --frozen python scripts/finetune_rank.py --tag s100 --seed-offset 100 --test
-uv run --frozen python scripts/finetune_rank.py --tag bges --model BAAI/bge-small-en-v1.5
-uv run --frozen python scripts/finetune_rank.py --tag bges --model BAAI/bge-small-en-v1.5 --test
-
-# 5. Build + validate each submission (prints md5 vs expected_md5) and its cross-fit score
-uv run --frozen python _submited_container/rank-ft-minilm_ensemble/run.py
-uv run --frozen python _submited_container/rank-ft-minilm_ensemble/run.py score
-#    likewise title-emb_ensemble, mse-ft-minilm_ensemble, rank-ft-3avg_ensemble;
-#    --out PATH writes the CSV elsewhere; DM_ARTIFACTS=<dir> uses another cache folder and, without
-#    --out, writes the CSV to <dir>/csv/<method>.csv. The committed <method>.csv is never overwritten
-#    with a different md5: build fails and writes nothing; v1 fit / v2 train save the result to
-#    <artifacts>/csv/<method>.csv instead and exit with code 1 (--force overwrites on purpose; it has no
-#    effect with --out or DM_ARTIFACTS set)
-#    compare a re-run with the committed file (Spearman, shared selections, max abs diff):
-#    uv run --frozen python scripts/compare_submissions.py _submited_container/<method>/<method>.csv <dir>/csv/<method>.csv
-
-# 6. Tests (shared + all containers; no training, about 30 s)
-uv run --frozen python -m unittest discover -s tests -t . -v
-```
-
-Verification status: on 2026-11-11 (uv environment) steps 1, 5 and 6 reproduced the four expected md5s
-and cross-fit scores from the existing `artifacts/` cache (built by the pre-refactor scripts in the earlier
-pip environment, Python 3.10). On 2026-11-12 steps 1–5 were re-run **from scratch** into an empty
-`DM_ARTIFACTS` folder (see Validation Evidence): same scores, selections and order, md5s different by float
-noise only, so compare selections, not only md5s. Measured CPU runtimes of that run (`DM_THREADS=4
-DM_WORKERS=1`): `oof_cache.py` 51 min; ranking fine-tunes ft_rank 34 + 11 min (OOF + test), s100 31 + 9 min,
-bges 60 + 15 min; `embed.py` about 30 min for all 6 models.
-Steps 3–5 resume: finished components and folds are skipped, and `run.py` fits only what is missing.
-Without step 3–4, `run.py` computes the missing components itself (hours on CPU).
-
-Other entry points: `_submited_container/title-emb_ensemble/run.py fit` (v1 without the cache,
-~10 min) and `nested-cv` (~100 min); `_submited_container/mse-ft-minilm_ensemble/run.py train` (v2
-full run, ~60 min); `notebooks/pipeline_v3a.ipynb` (despite its name: steps 2–5 for v3c, the main
-submission, and v3a, local or Colab; writes the CSVs to `<artifacts>/csv/` and compares them with the
-committed files) and
-`notebooks/colab_v2.ipynb` (v2 on Colab). Rebuild the notebooks after any change to the files they
-embed with `scripts/build_pipeline_notebook.py` / `scripts/build_colab_notebook.py` (`--check` verifies
-them without writing).
+`notebooks/colab_v2.ipynb` runs v2 on Colab; `notebooks/pipeline_v3a.ipynb` (despite its name)
+runs the v3c/v3a historical chain locally or on Colab. Both are generated by
+`scripts/build_colab_notebook.py` / `scripts/build_pipeline_notebook.py`; never edit them by hand
+(rerun the builder after changing an embedded file).
