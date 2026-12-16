@@ -265,8 +265,8 @@ the 6th decimal (max abs diff ≤ 4e-6), so `expected_md5` is tied to the record
   test has no ICLP papers and over-represents CAV/LICS (lower-priority venues in train), so the
   venue-matched score (~0.622) is materially lower than random/grouped-title estimates (~0.658–0.660);
   hidden public/private splits are small; the current branch container has no explicit `is_paper`
-  feature/post-processing rule (earlier v1–v3c pushed non-papers down by 10); and instructor/student
-  names and IDs for the report title page are still pending as clearly marked placeholders.
+  feature/post-processing rule (earlier v1–v3c pushed non-papers down by 10); and only the report
+  title-page instructor name remains a clearly marked placeholder pending team input.
 - **Append-only policy:** `_submited_container/` is append-only per `policy.md`. Do not modify
   existing container folders or any committed `_submited_container/*/*.csv`; add new methods in new
   folders and keep the exact submitted CSV unchanged.
@@ -288,8 +288,8 @@ typst compile report/main.typ report/main.pdf --font-path report/fonts --root re
 
 The report includes the repository URL, submission commit `0472800`, submission container and CSV
 hashes, the Kaggle team name (`RTX5090`), the three selected submission identifiers, metric and
-validation analysis, error analysis, and reproduction limitations. Clear placeholders remain on the
-title page for instructor/student names and IDs, pending team input.
+validation analysis, error analysis, and reproduction limitations. Only the instructor name remains a
+clearly marked placeholder on the title page, pending team input.
 
 ## Repository Layout
 
