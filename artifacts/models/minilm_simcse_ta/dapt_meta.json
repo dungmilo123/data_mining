@@ -1,0 +1,12 @@
+{
+ "base": "sentence-transformers/all-MiniLM-L6-v2",
+ "method": "unsupervised SimCSE",
+ "corpus": "ta",
+ "n_texts": 19701,
+ "epochs": 1,
+ "batch_size": 64,
+ "lr": 3e-05,
+ "temperature": 0.05,
+ "max_len": 64,
+ "seed": 0
+}

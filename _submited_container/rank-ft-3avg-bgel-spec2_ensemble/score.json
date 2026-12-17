@@ -38,9 +38,10 @@
     "vs_v3c": "Spearman 0.9827; 350 shared selections, 22 only here, 5 only in v3c (scripts/compare_submissions.py)"
   },
   "public_lb": 0.66215,
+  "private_lb": 0.64895,
   "public_leaderboard": {
     "score": 0.66215,
-    "note": "user-reported 2026-11-26 for the identical file artifacts/experiments/candidates/v3d_spec2.csv (same md5); not used to build or tune it; v3d 0.67252, v3c 0.67141; differences within public noise (SD about 0.02 on 298 rows); private unknown"
+    "note": "Kaggle submission reported by Khoa L? ??c Nguy?n (v3d_spec2.csv); private=0.64895, public=0.66215."
   },
   "submission_md5": "abb2bddf61f77afe337a8e5c820a722d"
 }

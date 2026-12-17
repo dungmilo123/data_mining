@@ -44,9 +44,11 @@
     "oof_share_selected": 63.0,
     "vs_v3c": "Spearman 0.9877; 342 shared selections, 8 only here, 13 only in v3c (scripts/compare_submissions.py)"
   },
+  "public_lb": 0.67252,
+  "private_lb": 0.63440,
   "public_leaderboard": {
     "score": 0.67252,
-    "note": "user-reported for the identical file artifacts/experiments/candidates/v3c_bgelf12.csv (same md5); not used for tuning; v3c 0.67141; difference within public noise (SD about 0.02 on 298 rows); private unknown"
+    "note": "Kaggle submission reported by Khoa L? ??c Nguy?n (v3c_bgelf12.csv); private=0.63440, public=0.67252."
   },
   "submission_md5": "1afc9b00adc0ca4da500a7a9551d64b4"
 }
