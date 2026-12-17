@@ -1,0 +1,16 @@
+{
+  "method": "mse-ft-minilm_ensemble",
+  "version": "v2",
+  "description": "v1 ensemble (ridge, svr, knn, logit) + all-MiniLM-L6-v2 fine-tuned with MSE on '<venue> | <title>' (4 epochs) at weight 2.5",
+  "components": ["ridge", "svr", "knn", "logit", "ft"],
+  "weights": {"ridge": 1.0, "svr": 0.5, "knn": 0.5, "logit": 0.5, "ft": 2.5},
+  "cutoff": "baseline.best_cutoff on the full 5-fold OOF blend (seed 42); non-papers pushed down by baseline.combine",
+  "seed": 42,
+  "n_folds": 5,
+  "fit_seeds": "fold k: 42 + k; full-train fit: 42",
+  "output": "mse-ft-minilm_ensemble.csv",
+  "legacy_name": "submission_v2.csv",
+  "expected_md5": "f22381f29d36dc9b66e5cdc2f77cbcbe",
+  "legacy_md5": "7314ca057015e8f9b94bb8f4ee18c4b6",
+  "legacy_note": "submission_v2.csv (md5 legacy_md5, public LB 0.66478) was written by the train_v2.py run; artifacts/oof/ comes from a later oof_cache.py run whose predictions differ by float noise, so the cache rebuild (expected_md5) has the same selected set and order with priorities within 4e-6. The pre-refactor code gives the same expected_md5 from this cache."
+}

@@ -1,68 +1,45 @@
-"""Independent valid-case oracle; no production scoring/sorting helpers imported."""
-import hashlib
-import json
+"""Independent reference implementation of the competition metric (assignment_data_mining_261.md,
+section 4), written from the rules only: no numpy and nothing imported from reading_priority."""
 import math
 import random
 
 
-def reference(truth, predictions):
-    labels = dict(truth)
-    # Explicit comparison sort is deliberately separate from production key sorting.
+def reference(ids, priorities, ratings):
+    """(score, Q, R) for one split. ids are compared as text; ratings are the true labels 1-5."""
+    rows = [(str(i), p, r) for i, p, r in zip(ids, priorities, ratings)]
+    worthwhile = sum(1 for _, _, r in rows if r > 1)  # counted over the whole split, before exclusion
+    # Insertion sort: higher priority first, equal priorities by ascending id as text.
     selected = []
-    for identity, priority in predictions:
-        if priority == 0:
+    for row in rows:
+        if not row[1] > 0:
             continue
-        position = 0
-        while position < len(selected):
-            other_id, other_priority = selected[position]
-            if priority > other_priority or (priority == other_priority and identity < other_id):
+        pos = 0
+        while pos < len(selected):
+            other = selected[pos]
+            if row[1] > other[1] or (row[1] == other[1] and row[0] < other[0]):
                 break
-            position += 1
-        selected.insert(position, (identity, priority))
-    numerator, denominator, recovered, worthwhile = 0.0, 0.0, 0, 0
-    for _, label in truth:
-        if label > 1:
-            worthwhile += 1
-    for index, (identity, _) in enumerate(selected):
-        discount = 1 / math.log(index+2, 2)
-        numerator += discount*(labels[identity]-1)/4
-        denominator += discount
-        if labels[identity] > 1:
-            recovered += 1
-    q = numerator/denominator if denominator else 0.0
-    r = recovered/worthwhile if worthwhile else 0.0
-    return {'q': q, 'r': r, 'score': 2*q*r/(q+r) if q and r else 0.0,
-            'n_selected': len(selected), 'selection_fraction': len(selected)/len(truth) if truth else 0.0,
-            'n_worthwhile_recovered': recovered}
+            pos += 1
+        selected.insert(pos, row)
+    num = den = 0.0
+    found = 0
+    for r_pos, (_, _, rating) in enumerate(selected, start=1):
+        w = 1 / math.log2(r_pos + 1)
+        num += w * (rating - 1) / 4
+        den += w
+        found += rating > 1
+    q = num / den if den else 0.0
+    r = found / worthwhile if worthwhile else 0.0
+    s = 2 * q * r / (q + r) if q > 0 and r > 0 else 0.0
+    return s, q, r
 
 
-def synthetic_cases(seed, cases):
+def random_cases(seed, n_cases):
+    """Small random splits with tie-prone priorities and ids whose text and numeric order differ."""
     rng = random.Random(seed)
-    for case in range(cases):
-        size = rng.randrange(61)
-        identities = ['001', '1', '999', '1000'][:size]
-        identities += [f'x{i}' for i in range(max(0, size-4))]
-        truth = [(i, rng.randrange(1, 6)) for i in identities]
-        predictions = [(i, rng.choice([0, 0, .25, 1, 1, 2, 4.5])) for i in identities]
-        rng.shuffle(predictions)
-        yield truth, predictions
-
-
-def verify(seed=20261023, cases=1000, *, scorer):
-    if cases < 1000:
-        raise ValueError('verification requires at least 1000 cases')
-    digest = hashlib.sha256()
-    for number, (truth, predictions) in enumerate(synthetic_cases(seed, cases)):
-        digest.update(json.dumps([truth, predictions], separators=(',', ':')).encode())
-        expected = reference(truth, predictions)
-        actual = scorer(truth, predictions)
-        for field, value in expected.items():
-            got = getattr(actual, field)
-            if field.startswith('n_'):
-                valid = got == value
-            else:
-                valid = math.isclose(got, value, rel_tol=1e-12, abs_tol=1e-12)
-            if not valid:
-                raise ValueError(f'evaluator disagreement case {number} {field}: {got} != {value}')
-    return {'seed': seed, 'cases': cases, 'case_fingerprint': digest.hexdigest(),
-            'relative_tolerance': 1e-12, 'absolute_tolerance': 1e-12, 'verified': True}
+    for _ in range(n_cases):
+        size = rng.randrange(1, 40)
+        ids = (["1000", "999", "1", "001", "20", "3"] + [f"{rng.randrange(10**6)}" for _ in range(size)])[:size]
+        ids = list(dict.fromkeys(ids))  # unique ids, as in the competition
+        priorities = [rng.choice([0, 0, 0.5, 1, 1, 2, 7.25, 10]) for _ in ids]
+        ratings = [rng.randrange(1, 6) for _ in ids]
+        yield ids, priorities, ratings

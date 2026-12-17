@@ -1,0 +1,17 @@
+{
+ "name": "ft_setfit_p8k",
+ "model": "sentence-transformers/all-MiniLM-L6-v2",
+ "loss": "cosine_mse",
+ "target": "1-|dy|/4",
+ "pair_sampling": "half_equal_labels",
+ "pairs": 8000,
+ "epochs": 1,
+ "lr": 2e-05,
+ "batch_pairs": 32,
+ "weight_decay": 0.01,
+ "warmup": 0.1,
+ "max_len": 64,
+ "head": "ridge_l2norm",
+ "alpha": 1.0,
+ "seed": 42
+}

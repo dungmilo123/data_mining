@@ -1,172 +1,210 @@
-"""Strict CSV contracts; metadata never carries labels.
+"""Project paths, dataset loaders and the submission contract.
 
-Column order is arbitrary, column sets and row widths are exact. IDs retain
-literal text, including leading zeros. Years/labels use integer tokens, not
-floating-point coercion. Only blank authors are normalized. DOI is diagnostic,
-never identity. All reads are UTF-8 strict and leave sources unchanged.
+datasets/ holds the competition inputs unchanged (read-only); artifacts/ holds every cache and
+generated file (embeddings, artifacts/oof/ predictions, experiment outputs).
+
+Environment: DM_ARTIFACTS=<dir> replaces ROOT/artifacts as the cache root (e.g. a clean re-run into
+an empty folder); it is read once, at import time. Every artifacts path of the project derives from
+ARTIFACTS below. With DM_ARTIFACTS set, a container's run.py also writes its CSV to ARTIFACTS/csv/
+instead of its committed <method>.csv (container_output).
 """
-from __future__ import annotations
-
-import csv
 import hashlib
 import io
-import math
-import re
-from collections import Counter
-from dataclasses import asdict, dataclass
+import os
+import sys
 from pathlib import Path
 
-COLUMNS = ('id', 'title', 'venue', 'year', 'authors', 'doi')
+import numpy as np
+import pandas as pd
+
 ROOT = Path(__file__).resolve().parents[2]
-INPUTS = {name: ROOT / 'datasets' / name for name in
-          ('train.csv', 'Test.csv', 'test_formatted.csv', 'Submission.csv')}
+DATASETS = ROOT / "datasets"
+ARTIFACTS_FROM_ENV = bool(os.environ.get("DM_ARTIFACTS"))
+ARTIFACTS = Path(os.environ.get("DM_ARTIFACTS") or ROOT / "artifacts").resolve()
+OOF = ARTIFACTS / "oof"  # per-model out-of-fold and test predictions (reading_priority.oof)
+EXPERIMENTS = ARTIFACTS / "experiments"  # outputs of experiments/*.py
+CSV = ARTIFACTS / "csv"  # container CSVs of a DM_ARTIFACTS run (container_output)
+CONTAINERS = ROOT / "_submited_container"
+# True when the cache is the recorded ROOT/artifacts/ that the containers' expected_md5 were built from.
+# Any other cache (DM_ARTIFACTS, e.g. a from-scratch run) reproduces the CSVs only up to float noise
+# (near_identical), so the container tests then compare selection, order and priorities instead.
+RECORDED_CACHE = ARTIFACTS == (ROOT / "artifacts").resolve()
 
+TRAIN_CSV = DATASETS / "train.csv"
+TEST_CSV = DATASETS / "test.csv"
+TRAIN_ENRICHED = DATASETS / "train_enriched_reviewed_v3.csv"
+TEST_ENRICHED = DATASETS / "test_enriched_reviewed_v3.csv"
 
-@dataclass(frozen=True)
-class Paper:
-    id: str
-    title: str
-    venue: str
-    year: int
-    authors: str
-    doi: str
-
-
-@dataclass(frozen=True)
-class Dataset:
-    papers: tuple[Paper, ...]
-    labels: dict[str, int] | None
+N_TRAIN, N_TEST = 2494, 596
+RAW_COLUMNS = ["id", "title", "venue", "year", "authors", "doi"]
+LABEL = "Label"
+# SHA-256 of the files as received (checked by scripts/prepare_data.py --check).
+SHA256 = {
+    "train.csv": "d591c126e1a7554895a72749f04ea95be199526d1b05ebe42803783d8be4822a",
+    "test.csv": "d114e625fc0003c717d421bb4b2c90097fe2b4b141319394b8bacb6553edc032",
+    "train_enriched_reviewed_v3.csv": "1aad0851cfb1a57f2f6f900ae5e7e6a4c8626e0bbd3b035639f534d5bc83a9f4",
+    "test_enriched_reviewed_v3.csv": "cd43dbeacf0947976dd09737675ef530fedce0bfdb8475d40d5880805980bf24",
+}
 
 
 def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def read_rows(text, columns, source='<text>'):
-    """Validate raw shape before mapping cells, retaining empty strings."""
-    try:
-        reader = csv.reader(io.StringIO(text, newline=''), strict=True)
-        header = next(reader, None)
-        if header is None or len(header) != len(set(header)) or set(header) != set(columns):
-            raise ValueError(f'{source}: invalid header {header}; expected {list(columns)}')
-        records = []
-        for row in reader:
-            if len(row) != len(header):
-                raise ValueError(f'{source}: record ending line {reader.line_num}: '
-                                 f'row width {len(row)}, expected {len(header)}')
-            records.append(dict(zip(header, row)))
-        return records
-    except csv.Error as exc:
-        raise ValueError(f'{source}: malformed CSV: {exc}') from exc
+def md5(path):
+    return hashlib.md5(Path(path).read_bytes()).hexdigest()
 
 
-def integer(token, field, source):
-    if not re.fullmatch(r'[+-]?[0-9]+', token):
-        raise ValueError(f'{source}: {field}: expected integer token, got {token!r}')
-    return int(token)
+def load_train(**kw):
+    """Enriched train frame (raw columns + Label + metadata), train-row order."""
+    return pd.read_csv(TRAIN_ENRICHED, **kw)
 
 
-def unique_ids(records, source):
-    ids = [r['id'] for r in records]
-    if any(not isinstance(x, str) or not x.strip() for x in ids):
-        raise ValueError(f'{source}: id must be a nonempty string')
-    duplicates = sorted(k for k, n in Counter(ids).items() if n > 1)
-    if duplicates:
-        raise ValueError(f'{source}: duplicate ids: {duplicates[:10]}')
-    return set(ids)
+def load_test(**kw):
+    """Enriched test frame, same ids and order as datasets/test.csv."""
+    return pd.read_csv(TEST_ENRICHED, **kw)
 
 
-def parse_papers(text, training=False, source='<text>'):
-    records = read_rows(text, (*COLUMNS, 'Label') if training else COLUMNS, source)
-    unique_ids(records, source)
-    papers, labels = [], {} if training else None
-    for n, r in enumerate(records, 2):
-        where = f'{source}: record {n} id={r["id"]!r}'
-        for field in ('title', 'venue'):
-            if not r[field].strip():
-                raise ValueError(f'{where}: empty {field}')
-        year = integer(r['year'], 'year', where)
-        authors = r['authors'] if r['authors'].strip() else ''
-        papers.append(Paper(r['id'], r['title'], r['venue'], year, authors, r['doi']))
-        if training:
-            label = integer(r['Label'], 'Label', where)
-            if label not in range(1, 6):
-                raise ValueError(f'{where}: Label outside [1,5]')
-            labels[r['id']] = label
-    return Dataset(tuple(papers), labels)
+def load_frames():
+    """Train and test frames in a shared row space; column 'row' indexes the embedding matrices
+    (train rows first, then test rows)."""
+    tr, te = load_train(), load_test()
+    tr["row"] = np.arange(len(tr))
+    te["row"] = np.arange(len(te)) + len(tr)
+    return tr, te
 
 
-def load_papers(path, training=False):
-    return parse_papers(Path(path).read_text(encoding='utf-8'), training, str(path))
+# Line terminator of every written submission CSV. The committed container CSVs (and their expected_md5)
+# have CRLF line endings, so it is fixed here instead of DataFrame.to_csv's default os.linesep: the same
+# bytes, and the same md5, on Windows, Linux and Colab. Reading accepts LF and CRLF alike (pd.read_csv).
+LINE_TERMINATOR = "\r\n"
 
 
-def load_template(path):
-    rows = read_rows(Path(path).read_text(encoding='utf-8'), ('id', 'priority'), str(path))
-    unique_ids(rows, str(path))
-    for r in rows:
-        try:
-            priority = float(r['priority'])
-        except ValueError as exc:
-            raise ValueError(f'{path}: id={r["id"]}: invalid priority') from exc
-        if not math.isfinite(priority) or priority < 0:
-            raise ValueError(f'{path}: id={r["id"]}: priority must be finite and nonnegative')
-    return rows
+def submission_bytes(sub):
+    """The exact bytes written for `sub`: header id,priority, no index, CRLF line endings, platform
+    independent."""
+    buf = io.BytesIO()
+    sub.to_csv(buf, index=False, lineterminator=LINE_TERMINATOR)
+    return buf.getvalue()
 
 
-def check_identities(train, test, template, expected_rows=596):
-    train_ids = unique_ids([asdict(p) for p in train.papers], 'train')
-    test_ids = unique_ids([asdict(p) for p in test.papers], 'test')
-    template_ids = unique_ids(template, 'template')
-    if train_ids & test_ids:
-        raise ValueError(f'train/test overlapping IDs: {sorted(train_ids & test_ids)[:10]}')
-    if len(test_ids) != expected_rows or len(template_ids) != expected_rows:
-        raise ValueError(f'test/template counts {len(test_ids)}/{len(template_ids)}; expected {expected_rows}')
-    if test_ids != template_ids:
-        raise ValueError(f'template IDs: missing={sorted(test_ids-template_ids)[:10]}, '
-                         f'extra={sorted(template_ids-test_ids)[:10]}')
+def test_ids():
+    """The ids of datasets/test.csv in file order (pandas Series)."""
+    return pd.read_csv(TEST_CSV)["id"]
 
 
-def describe(dataset):
-    from .splits import normalize_title
-    papers, labels = dataset.papers, dataset.labels
-    doi = Counter(p.doi for p in papers if p.doi)
-    titles = Counter(normalize_title(p.title) for p in papers)
-    result = {
-        'schema': list(COLUMNS) + (['Label'] if labels is not None else []),
-        'rows': len(papers), 'unique_ids': len({p.id for p in papers}),
-        'venues': dict(sorted(Counter(p.venue for p in papers).items())),
-        'missing': {k: sum(not str(getattr(p, k)).strip() for p in papers) for k in COLUMNS},
-        'duplicate_doi_excess': sum(n-1 for n in doi.values()),
-        'repeated_dois': {k: n for k, n in sorted(doi.items()) if n > 1},
-        'repeated_title_groups': sum(n > 1 for n in titles.values()),
-        'repeated_title_rows': sum(n for n in titles.values() if n > 1),
-    }
-    if labels is not None:
-        result['labels'] = dict(sorted(Counter(str(v) for v in labels.values()).items()))
-        result['venue_means'] = {v: round(sum(labels[p.id] for p in papers if p.venue == v)/n, 2)
-                                 for v, n in result['venues'].items()}
-    return result
+def validate_submission(sub, distinct=False):
+    """Assert the Kaggle submission invariants: columns exactly id,priority; one row per test id, in
+    datasets/test.csv order; priorities finite and in [0, 10]. distinct=True also requires all
+    positive priorities to be distinct (so the metric's tie-breaking never matters)."""
+    ids = test_ids()
+    assert list(sub.columns) == ["id", "priority"], list(sub.columns)
+    assert len(sub) == len(ids) == N_TEST and sub["id"].is_unique and set(sub["id"]) == set(ids)
+    assert (sub["id"].to_numpy() == ids.to_numpy()).all(), "ids not in test.csv order"
+    pri = sub["priority"].to_numpy(dtype=float)
+    assert np.isfinite(pri).all() and (pri >= 0).all() and (pri <= 10).all()
+    if distinct:
+        pos = pri[pri > 0]
+        assert len(np.unique(pos)) == len(pos), "positive priorities are not distinct"
 
 
-def validate_data(config, paths=None):
-    paths = INPUTS if paths is None else paths
-    train = load_papers(paths['train.csv'], True)
-    test = load_papers(paths['test_formatted.csv'])
-    template = load_template(paths['Submission.csv'])
-    check_identities(train, test, template)
-    observed = {'train': describe(train), 'test': describe(test)}
-    discrepancies = []
-    for name, expected in config['expectations'].items():
-        for key, value in expected.items():
-            if observed[name][key] != value:
-                discrepancies.append({'dataset': name, 'field': key, 'expected': value,
-                                      'observed': observed[name][key]})
-    train_titles = {p.title for p in train.papers}
-    from .splits import normalize_title
-    title_overlap = sorted({normalize_title(t) for t in train_titles} &
-                           {normalize_title(p.title) for p in test.papers})
-    return {'observed': observed, 'template': {'schema': ['id', 'priority'], 'rows': len(template),
-            'id_set_equal': True}, 'train_test_id_overlap': 0,
-            'normalized_train_test_title_overlap': title_overlap,
-            'checksums': {k: sha256(v) for k, v in paths.items()},
-            'expectation_discrepancies': discrepancies}
+def write_submission(sub, path, distinct=False):
+    """Validate `sub` and write it as CSV (header id,priority, no index, CRLF: submission_bytes)."""
+    validate_submission(sub, distinct=distinct)
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(submission_bytes(sub))
+    return path
+
+
+def near_identical(new, ref, tol=1e-5):
+    """Differences of the submission CSV `new` from `ref` beyond float noise, as a list of strings (empty if
+    none): both must have the same ids in the same rows, the same selected ids (priority > 0), the same
+    metric order of the selection (priority descending, ties by id as text) and max abs priority diff
+    <= tol. Used by the container tests with a cache other than the recorded one (RECORDED_CACHE)."""
+    a, b = pd.read_csv(new), pd.read_csv(ref)
+    if list(a.columns) != ["id", "priority"] or list(b.columns) != ["id", "priority"]:
+        return [f"columns {list(a.columns)} vs {list(b.columns)}"]
+    if len(a) != len(b) or (a["id"].to_numpy() != b["id"].to_numpy()).any():
+        return ["the ids differ or are in another row order"]
+    pa, pb = a["priority"].to_numpy(dtype=float), b["priority"].to_numpy(dtype=float)
+    problems = []
+    sa, sb = pa > 0, pb > 0
+    if (sa != sb).any():
+        problems.append(f"selection differs: {int((sa & ~sb).sum())} only in {Path(new).name}, "
+                        f"{int((sb & ~sa).sum())} only in {Path(ref).name}")
+    else:
+        ids = a["id"].astype(str).to_numpy()
+        order = lambda p: [ids[i] for i in sorted(np.flatnonzero(sa), key=lambda i: (-p[i], ids[i]))]  # noqa: E731
+        if order(pa) != order(pb):
+            problems.append("the selected ids are in a different order")
+    diff = float(np.abs(pa - pb).max())
+    if diff > tol:
+        problems.append(f"max abs priority diff {diff:.3g} > {tol:g}")
+    return problems
+
+
+def container_output(model_dir, filename, out=None):
+    """Where a container's run.py writes its CSV: `out` if given (--out PATH); else ARTIFACTS/csv/<filename>
+    when DM_ARTIFACTS is set (a re-run into another cache never touches the committed file); else the
+    committed model_dir/<filename>."""
+    if out is not None:
+        return Path(out)
+    return (CSV if ARTIFACTS_FROM_ENV else Path(model_dir)) / filename
+
+
+def _guards_committed(path, committed):
+    """True if writing to `path` would replace the existing committed container CSV."""
+    path, committed = Path(path), Path(committed)
+    return committed.exists() and path.resolve() == committed.resolve()
+
+
+def guard_notice(path, committed, expected_md5, force=False, fallback=None):
+    """One line for the start of a long fit (run.py train/fit): what write_container_csv will do with the
+    committed CSV at the end. None if `path` is not the committed file (--out, DM_ARTIFACTS)."""
+    if not _guards_committed(path, committed):
+        return None
+    if force:
+        return (f"NOTE: --force: the result will overwrite the committed {committed} even if its md5 differs "
+                f"from expected_md5 {expected_md5}.")
+    where = f"written to {fallback} instead" if fallback is not None else "not written"
+    return (f"NOTE: the result replaces the committed {committed} only if its md5 equals expected_md5 "
+            f"{expected_md5}; otherwise it is refused, {where}, and the run exits with code 1.")
+
+
+def write_container_csv(sub, path, committed, expected_md5, distinct=True, force=False, fallback=None):
+    """Validate `sub` and write it to `path`; returns (path, md5 of the written bytes).
+
+    The committed container CSV is append-only (policy.md): if `path` is the existing `committed` file
+    and the new md5 differs from `expected_md5`, the committed file is not touched and the run exits with
+    an error (SystemExit, exit code 1). With `fallback` (a path; run.py train/fit pass
+    ARTIFACTS/csv/<output> so a long fit is not lost) the refused CSV is written there first; without it
+    nothing is written. force=True (an intentional regeneration, run.py train/fit --force) overwrites the
+    committed file instead and prints the md5 change. The bytes are those of submission_bytes (same as
+    write_submission)."""
+    validate_submission(sub, distinct=distinct)
+    data = submission_bytes(sub)
+    digest = hashlib.md5(data).hexdigest()
+    path, committed = Path(path), Path(committed)
+    if _guards_committed(path, committed) and digest != expected_md5:
+        old = md5(committed)
+        if not force:
+            if fallback is not None:
+                fallback = Path(fallback)
+                fallback.parent.mkdir(parents=True, exist_ok=True)
+                fallback.write_bytes(data)
+                saved = f"The result was written to {fallback} instead."
+                print(f"REFUSED: md5 {digest} != expected_md5 {expected_md5}: the committed {committed} is "
+                      f"unchanged; the new CSV was written to {fallback}.", flush=True)
+            else:
+                saved = "Nothing was written."
+            sys.exit(f"ERROR: refusing to overwrite the committed {committed}: the new CSV has md5 {digest}, "
+                     f"expected_md5 is {expected_md5} (file on disk: {old}). {saved} Write the "
+                     "result elsewhere with --out PATH (or set DM_ARTIFACTS: it goes to <DM_ARTIFACTS>/csv/), "
+                     "or put a changed model into a new _submited_container/ folder (policy.md: containers are "
+                     "append-only). Use --force (train/fit) only to regenerate the committed file on purpose.")
+        print(f"WARNING: --force: overwriting the committed {committed}: md5 {old} -> {digest} "
+              f"(expected_md5 {expected_md5})", flush=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return path, digest

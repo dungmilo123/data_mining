@@ -1,0 +1,81 @@
+# Method log
+
+One row per method tried. **Append only**: add new rows at the bottom, never edit or delete old
+rows. Read this before proposing a method, so nothing is tried twice.
+
+## Rules for adding a row
+
+- Add the row as soon as the method has an offline score, whether it helped or not.
+- **Score** is the cross-fit CV score (5 folds, seed-0 folds = `StratifiedKFold(5, shuffle=True,
+  random_state=42)`, each fold's cutoff tuned on the other 4, mean over 200 random 298-row subsets;
+  `reading_priority.crossfit.crossfit_score`, metric `src/reading_priority/metric.py`).
+- **Delta vs best** is the difference against the best method at that time on the same folds: v1
+  for the v2 row, v2 (0.6565) for the plateau rows and the v3a row, v3a (0.6597) from then on.
+- **Status** is one of: `best`, `kept` (submitted, a candidate or a component), `dropped`.
+- If a submission was predicted, give its folder under `_submited_container/`.
+- Leave a cell as `—` when the value does not exist. Never fill in a guess.
+- **Date**: from the artifact or submission file timestamps where one exists; a range where the
+  notes give no date.
+- Noise: the SD of one cross-fit score is about 0.007 and seed choice alone moves it ~0.002, so
+  deltas of a few thousandths are not evidence.
+
+The rows up to 2026-11-11 were transcribed from the project notes (`CLAUDE.md`); only the four
+container scores were re-run (2026-11-11, uv environment, `run.py score`).
+
+## Log
+
+| Date | Method | Idea in one line | Score | Delta vs best | Public | Status | Folder |
+|---|---|---|---:|---:|---:|---|---|
+| 2026-11-09 | `title-emb_ensemble` (v1) | Ridge + RBF SVR + kNN + logistic regression on 6 title embeddings + title TF-IDF + metadata one-hot; tuned cutoff (nested 5×3 CV 0.652) | 0.6518 | — | 0.66185 | kept (baseline) | `_submited_container/title-emb_ensemble/` |
+| 2026-11-09 | `mse-ft-minilm_ensemble` (v2) | v1 + MiniLM fine-tuned with MSE on `"<venue> \| <title>"` at weight 2.5 | 0.6565 | +0.0047 | 0.66478 | kept | `_submited_container/mse-ft-minilm_ensemble/` |
+| 2026-11-09..10 | `per-venue-cutoffs` | A separate priority-0 cutoff per venue | — | — | — | dropped (overfit) | — |
+| 2026-11-09..10 | `ensemble-reweighting` | Re-tuned ensemble weights | — | — | — | dropped (no gain) | — |
+| 2026-11-09..10 | `second-mse-ft-bge-small` | v2 + a second MSE fine-tune (bge-small) | — | +0.003 | — | dropped (~2× runtime) | — |
+| 2026-11-09..10 | `bagged-minilm-ft` | Bagging 5 MiniLM fine-tunes (Spearman 0.658) | — | — | — | dropped (no gain) | — |
+| 2026-11-09..10 | `cleaned-titles` | Cleaned-title preprocessing | — | — | — | dropped (no gain) | — |
+| 2026-11-09..10 | `ordinal-loss-ft` | Ordinal loss fine-tune (best single model: Spearman 0.656, AUC 0.821) | — | — | — | dropped (no gain) | — |
+| 2026-11-09..10 | `binary-loss-ft` | Fine-tune on Label > 1 | — | — | — | dropped (worse) | — |
+| 2026-11-09..10 | `ft-keywords-tldr` | Keywords or TL;DR added to the fine-tune input | — | — | — | dropped (worse) | — |
+| 2026-11-09..10 | `larger-ft-backbones` | MiniLM-L12 and mpnet-base fine-tunes (mpnet ~3 h) | — | — | — | dropped (not better) | — |
+| 2026-11-09..10 | `ft-6-epochs` | 6 instead of 4 fine-tune epochs | — | — | — | dropped (overfits) | — |
+| 2026-11-09..10 | `binary-logit` | Classical binary logistic regression | — | — | — | dropped (no gain) | — |
+| 2026-11-09..10 | `author-target-encoding` | Target encoding of authors | — | — | — | dropped (no signal beyond the text) | — |
+| 2026-11-09..10 | `two-stage-select-order` | Select (Label > 1) first, then order the selection | — | — | — | dropped (no gain) | — |
+| 2026-11-09..10 | `nnls-stacking` | NNLS stacking of the components | — | — | — | dropped (no gain) | — |
+| 2026-11-09..10 | `smoothed-cutoffs` | Smoothed or fixed-share cutoffs (score curve flat from 60% to 72% selected) | — | — | — | dropped (no gain) | — |
+| 2026-11-09 | `qwen3-embeddings` | Qwen3-Embedding-0.6B title embeddings, plain or with an instruction | — | — | — | dropped (same level as e5/bge) | — |
+| 2026-11-09..10 | `knn-smoothed-targets` | Training on kNN-smoothed (denoised) labels | — | — | — | dropped (no gain) | — |
+| 2026-11-09..10 | `gbm-meta-learner` | Gradient-boosting meta-learner on model predictions + venue + year | — | — | — | dropped (no gain) | — |
+| 2026-11-09..10 | `pseudo-labels` | Pseudo-labelling the test titles inside each fold | — | — | — | dropped (no gain) | — |
+| 2026-11-09..10 | `id-neighbour-feature` | Labels of ID neighbours (ids follow venue → year → TOC; lag-1 correlation 0.23) | — | — | — | dropped (no gain beyond the text models) | — |
+| 2026-11-09..10 | `abstract-text` | Abstracts and tags as TF-IDF or embeddings | — | — | — | dropped (worse) | — |
+| 2026-11-10 | `enriched-columns` | Unused enriched columns (best: `venue_full_name`, about +0.002 Spearman; all structured columns together worse) | — | — | — | dropped (no gain) | — |
+| 2026-11-10 | `public-score-blends` | Rank-average blends of earlier Kaggle uploads chosen by public score (`submission_blend4*.csv`, `_blend3_past.csv`) | — | — | — | dropped (no local validation possible; old backup only) | — |
+| 2026-11-10..11 | `rank-ft-minilm_ensemble` (v3a) | v2 with the MSE fine-tune replaced by a gain-weighted pairwise ranking-loss fine-tune (calibrated), weight 2.5; bootstrap +0.0022 ± 0.0030, wins 76% | 0.6597 | +0.0032 | 0.66804 | kept (fallback; previous best) | `_submited_container/rank-ft-minilm_ensemble/` |
+| 2026-11-11 | `mse+rank-ft` (v3b) | Both fine-tunes at weight 1.5 each; bootstrap vs v2 +0.0014 ± 0.0032 | 0.6574 | −0.0023 | — | dropped (old backup only) | — |
+| 2026-11-11 | `rank-ft-boundary-b2` | Extra pair weight B = 2 across the rating-1 boundary: replace / half-half | 0.6570 / 0.6579 | −0.0027 / −0.0018 | — | dropped | — |
+| 2026-11-11 | `rank-ft-seed-s100` | Second seed (`--seed-offset 100`): replace / averaged with ft_rank | 0.6576 / 0.6577 | −0.0021 / −0.0020 | — | kept (v3c component) | — |
+| 2026-11-11 | `rank-ft-bge-small` | bge-small-en-v1.5 ranking fine-tune: replace / averaged | 0.6590 / 0.6592 | −0.0007 / −0.0005 | — | kept (v3c component) | — |
+| 2026-11-11 | `rank-ft-3avg_ensemble` (v3c) | Mean of ft_rank, ft_rank_s100, ft_rank_bges (2.5 / 3 each); bootstrap vs v3a +0.0012 ± 0.0026, wins 65% | 0.6604 | +0.0007 | 0.67141 | **best** (main submission) | `_submited_container/rank-ft-3avg_ensemble/` |
+| 2026-11-11 | `setfit-contrastive` | SetFit-style contrastive MiniLM + Ridge head (8k pairs/epoch): alone / replacing ft_rank (added to v3a: −0.0009 to −0.0029) | 0.6426 / 0.6508 | −0.0171 / −0.0089 | — | dropped | — |
+| 2026-11-11 | `llm-topic-features` | Qwen2.5-0.5B-Instruct yes/no answers to 18 topic questions (first 1,152 train rows; partial Spearman within ±0.05, noise ±0.03) | — | — | — | dropped (run stopped by memory limits) | — |
+| 2026-11-11 | `no-publication-status` | v3a without `publication_status` in the one-hot; bootstrap −0.0002 ± 0.0017 | 0.6583 | −0.0013 | — | dropped (neutral; column kept) | — |
+| 2026-11-11 | `rank-ft-bge-base-freeze8` | bge-base-en-v1.5 ranking fine-tune, embeddings + 8 layers frozen (Spearman 0.6485): replace / added to the v3c average | 0.6572 / 0.6606 | −0.0025 / +0.0009 | — | dropped (+0.0002 vs v3c) | — |
+| 2026-11-11 | `v3c-plus-more` | Adding the MSE fine-tune, b2 or SetFit to the v3c average | 0.6592–0.6595 | −0.0005 to −0.0002 | — | dropped | — |
+| 2026-11-11 | `title-abstract-ridge` | Title + abstract MiniLM embedding as an extra Ridge on v3c (partial Spearman −0.007) | 0.6610 | +0.0013 | — | dropped (+0.0006 vs v3c, noise) | — |
+| 2026-11-11 | `rank-ft-more-seeds` | MiniLM ×4 seeds / bge-small ×2 seeds / all 6 averaged (bootstrap vs v3a +0.0002 ± 0.0028, wins 53%) | 0.6559 / 0.6544 / 0.6589 | −0.0038 / −0.0053 / −0.0008 | — | dropped (blend Spearman up, score not) | — |
+
+The Public cell of the v3c row was filled on 2026-11-11 from user feedback (not used for tuning).
+
+Reproduction notes (not methods, so not table rows):
+
+- 2026-11-11, containers re-run: v1, v2, v3a, v3c rebuilt from the artifacts cache under uv: md5s and
+  scores reproduced (all four containers). This was a table row with status `reproduced` until
+  2026-11-12; it was moved here unchanged because it is not a method and `reproduced` is not a status.
+- 2026-11-12, from-scratch reproduction (all four containers): the whole chain re-run into an empty
+  `DM_ARTIFACTS=artifacts_uv` (uv, Python 3.12.16, torch 2.14.1+cpu; `DM_THREADS=4 DM_WORKERS=1`), all
+  exit 0. Cross-fit scores identical to 4 decimals, per fold included (v1 0.6518, v2 0.6565, v3a 0.6597,
+  v3c 0.6604); test positives identical (373 / 377 / 363 / 355), same selection and order (Spearman
+  1.000000). The CSV md5s differ from `expected_md5` only by float noise in the 6th decimal (rows
+  differing 29 / 177 / 20 / 19, max abs diff 1e-6 / 4e-6 / 1e-6 / 1e-6), from knn, svr and the MSE
+  fine-tune; everything else is bit-identical. Details: each container's `score.json` → `reproduction`.
