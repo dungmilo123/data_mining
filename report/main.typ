@@ -10,6 +10,7 @@
   implementers: (
     ("Đặng Thành Phú", "2452967"),
     ("Dương Công Chí Dũng", "2352204"),
+    ("Phan Phước Thiện Quang", "2412843"),
   ),
   // The template resolves this path relative to lib/titlepage.typ, which points
   // to report/lib/template/logo.png in the self-contained report directory.
