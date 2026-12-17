@@ -288,7 +288,7 @@ def build_data_assets():
         *[f"    [{r[0]}], [{r[1]}], [{r[2]}], [{r[3]}]," for r in label_rows],
         f"    [*Total*], [*{n_train}*], [*100.0%*], [*{pct(sum(y_train[i] > 1 for i in range(n_train)) / n_train)}*],",
         "  ),",
-        "  caption: [Distribution of the 2,494 training labels. Rating 1 means ``do not read''; ratings 2--5 are worthwhile papers counted in coverage.],",
+        "  caption: [Distribution of the 2,494 training labels. Rating 1 means \"do not read\"; ratings 2--5 are worthwhile papers counted in coverage.],",
         ") <tab:labels>",
     ]))
     bar_chart_labels(
@@ -483,7 +483,7 @@ def build_data_assets():
     return {
         "n_train": n_train, "n_test": n_test, "label_counts": dict(label_counts),
         "venues": {v: {"train": tr_venue[v], "test": te_venue[v]} for v in venues},
-        "years": {yr: {"train": tr_year.get(yr, 0), "test": te_year.get(yr, 0)} for yr in years},
+        "years": {str(yr): {"train": tr_year.get(str(yr), 0), "test": te_year.get(str(yr), 0)} for yr in years},
         "dup_groups": len(dup_groups), "dup_rows": dup_rows, "conflicting_dups": conflicting,
         "non_paper_train": len(non_paper_train), "non_paper_test": len(non_paper_test),
         "metric_all": [s_all, q_all, r_all], "metric_order_all": [s_ord, q_ord, r_ord],
@@ -497,7 +497,7 @@ def build_model_assets():
         ("v1", "title-emb_ensemble", "Title ensemble: Ridge, SVR, kNN, logistic regression"),
         ("v2", "mse-ft-minilm_ensemble", "v1 + MiniLM MSE fine-tune (weight 2.5)"),
         ("v3a", "rank-ft-minilm_ensemble", "v2 with ranking-loss fine-tune (fallback)"),
-        ("v3c", "rank-ft-3avg_ensemble", "v3a with three ranking fine-tunes (documented main)"),
+        ("v3c", "rank-ft-3avg_ensemble", "v3a with three ranking fine-tunes (historical main; stale docs)"),
     ]
     history_rows = []
     score_paths = {}
@@ -519,7 +519,7 @@ def build_model_assets():
         "    table.header([*Ver.*], [*Method*], [*Cross-fit*], [*Q / R*], [*Selected test*], [*Public LB*]),",
         *[f"    [{esc(r[0])}], [{esc(r[1])}], [{r[2]}], [{r[3]}], [{r[4]}], [{r[5]}]," for r in history_rows],
         "  ),",
-        "  caption: [Reference submissions recorded in each container's ``score.json''. Cross-fit is the shared 5-fold seed-42 protocol; public leaderboard values are external feedback on 298 rows and were not used for tuning.],",
+        "  caption: [Reference submissions recorded in each container's \"score.json\". Cross-fit is the shared 5-fold seed-42 protocol; public leaderboard values are external feedback on 298 rows and were not used for tuning.],",
         ") <tab:models>",
     ]))
 
@@ -542,7 +542,7 @@ def build_model_assets():
 
     weight_desc = {
         "tfidf_ridge": "Word (1--2) and char\\_wb (3--5) TF-IDF Ridge (alpha 10) on estimated gain",
-        "minilm_venue_rank": "MiniLM-L6 pairwise ranker on ``venue | title''; seed 137, boundary bonus 1.5",
+        "minilm_venue_rank": "MiniLM-L6 pairwise ranker on \"venue | title\"; seed 137, boundary bonus 1.5",
         "mpnet_svr": "MPNet RBF-kernel SVR on frozen title vectors; C 1.2, epsilon 0.045",
         "specter2_dual_svr": "SPECTER2 dual-kernel SVR (55% proximity, 45% regression; bonus 0.45); C 2.5, epsilon 0.02",
         "bge_small_rank": "BGE-small pairwise ranker on title; seed 42, boundary bonus 0.9",
@@ -558,7 +558,7 @@ def build_model_assets():
         "    table.header([*Component*], [*Weight*], [*Training / features*]),",
         *[f"    [#raw(\"{r[0]}\")], [{r[1]}], [{r[2]}]," for r in weight_rows],
         "  ),",
-        "  caption: [Ensemble components and weights in ``khoalemodel_pair_l2/config.json'' (sum 1.0). Both neural rankers average epochs 3 and 4 after four training epochs with AdamW, learning rate 4e-5, batch 48 and a pairwise logistic loss.],",
+        "  caption: [Ensemble components and weights in \"khoalemodel_pair_l2/config.json\" (sum 1.0). Both neural rankers average epochs 3 and 4 after four training epochs with AdamW, learning rate 4e-5, batch 48 and a pairwise logistic loss.],",
         ") <tab:branchweights>",
     ]))
 
@@ -587,7 +587,7 @@ def build_model_assets():
         *[f"      [{esc(r[0])}], [{esc(r[1])}], [{r[2]}], [{r[3]}], [{r[4]}], [{r[5]}]," for r in eval_rows],
         "    )",
         "  ],",
-        "  caption: [Evaluation results for ``khoalemodel_pair_l2'' from its committed JSON files. The development cross-fit uses fold predictions from models trained without the scored fold, but the ensemble weights and selection rule were fitted on all development folds; the grouped-title and venue-matched protocols refit weights and selection inside each outer split and are the fairer comparisons. Mean selected is the mean number of positive priorities per held-out fold (about 499 rows for grouped-title folds, 596 rows for venue-matched draws).],",
+        "  caption: [Evaluation results for \"khoalemodel_pair_l2\" from its committed JSON files. The development cross-fit uses fold predictions from models trained without the scored fold, while the frozen ensemble weights were fitted on all development folds; the grouped-title and venue-matched protocols refit weights and selection inside each outer split and are the fairer comparisons. Mean selected is the mean number of positive priorities per held-out fold (about 499 rows for grouped-title folds, 596 rows for venue-matched draws).],",
         ") <tab:brancheval>",
     ]))
 
@@ -615,7 +615,7 @@ def build_model_assets():
         *[f"      [{r[0]}], [{r[1]}], [{r[2]}], [{r[3]}], [{r[4]}]," for r in fold_rows],
         "    )",
         "  ],",
-        "  caption: [Outer-fold refits recorded in ``confirm.json'' and ``matched.json''. Weight column order is TF-IDF Ridge, MiniLM ranker, MPNet SVR, SPECTER2 SVR, BGE-small ranker.],",
+        "  caption: [Outer-fold refits recorded in \"confirm.json\" and \"matched.json\". Weight column order is TF-IDF Ridge, MiniLM ranker, MPNet SVR, SPECTER2 SVR, BGE-small ranker.],",
         ") <tab:branchfolds>",
     ]))
 
@@ -660,19 +660,22 @@ def build_model_assets():
         date, method, _idea, sc, delta, public, status, folder = cells[:8]
         if sc == "—":
             continue
-        log_rows.append([md_clean(x) for x in (date, method, sc, delta, public, status)])
+        row = [md_clean(x) for x in (date, method, sc, delta, public, status)]
+        if row[5] == "best (main submission)":
+            row[5] = "best (historical main; stale log)"
+        log_rows.append(row)
     write(TABLES / "method_log.typ", "\n".join([
         "#figure(",
         "  text(size: 8pt)[",
         "    #set par(justify: false)",
         "    #table(",
-        "      columns: (13%, 25%, 12%, 14%, 8%, 28%),",
+        "      columns: (16%, 22%, 12%, 14%, 8%, 28%),",
         "      align: (left, left, right, right, right, left),",
         "      table.header([*Date*], [*Method*], [*Score*], [*Delta*], [*Public*], [*Status*]),",
         *[f"      [{esc(r[0])}], [{esc(r[1])}], [{esc(r[2])}], [{esc(r[3])}], [{esc(r[4])}], [{esc(r[5])}]," for r in log_rows],
         "    )",
         "  ],",
-        "  caption: [Rows with a numeric score in the append-only ``method-log.md``. Dashes are left as recorded; deltas are against the best method at the time, and the project notes place the noise level of one cross-fit score at about 0.007.],",
+        "  caption: [Rows with a numeric score in the append-only \"method-log.md\". Dashes are left as recorded; deltas are against the best method at the time, and the project notes place the noise level of one cross-fit score at about 0.007. Status labels are taken from the stale log, where the v3c row is still called main; that row is marked historical here.],",
         ") <tab:methodlog>",
     ]))
 

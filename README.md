@@ -12,7 +12,9 @@ coverage of papers rated above 1.
 
 This file documents the actual submission state on branch **`main`**. The submission tree was
 sourced from commit **`04728000ed66ed014cb3628dd1a5f2243854dbba`** (short `0472800`, message
-`0.67369 named khoalepairrl2`). That source commit adds the isolated container:
+`0.67369 named khoalepairrl2`), which lives on branch `monoz2509k` (`origin/monoz2509k`) rather
+than in `main`'s history; `main` received the identical container tree in commit `9dadeba`. That
+source commit adds the isolated container:
 
 - **Container:** `_submited_container/khoalemodel_pair_l2/`
 - **Method:** `khoalemodel_pair_l2` (TF-IDF Ridge + MPNet SVR + SPECTER2 dual SVR + MiniLM pairwise
@@ -85,9 +87,10 @@ row); test years 2016–2025. Titles average 8.4 words (train) and 8.3 words (te
 filled 92.3% / 93.1%. Exact duplicate titles in train: 5 groups (14 rows); after normalization:
 6 groups (16 rows), including 2 conflicting-label groups (labels 3 vs 5 and 4 vs 3). The enriched
 copies contain 90 train / 17 test non-paper rows (`is_paper == false`; 85 of 90 train non-papers
-are labeled 1). The current branch model uses only the raw competition inputs (titles, venues) and
-no enriched text fields; abstracts, tags, and author features did not help in the recorded
-experiments. No additional external training data is used.
+are labeled 1). The current branch model uses only raw columns (titles, venues, and labels) and
+no enriched features; `data.load_frames()` reads the enriched CSVs, but the container accesses only
+raw columns whose values match the raw competition CSVs. Abstracts, tags, and author features did
+not help in the recorded experiments. No additional external training data is used.
 
 ## Environment Setup, Dependency Versions, and Seeds
 
@@ -175,8 +178,9 @@ clean re-run without touching the committed file. `run.py` mode `predict` (the d
 CSV; `fit` refits weights and fraction; `score`, `confirm`, `matched` write validation JSON;
 `--baseline` replays the previous `0.04` penalty validation path; `--cutoff-trial` replays the
 earlier threshold experiment. Committed `rank_outputs.json` and `mini_outputs.json` hold saved
-neural-ranker predictions for 46 splits so replay does not require neural retraining when the shared
-embedding caches are available.
+neural-ranker predictions for 46 splits, keyed by operating-system-independent hashes (fixed `\n`
+line terminator), so replay does not require neural retraining when the shared embedding caches are
+available.
 
 ## Local Validation Procedure, Expected Results, and Reproduction
 
@@ -184,8 +188,9 @@ The local metric (`src/reading_priority/metric.py`) is evaluated over 200 random
 fold to approximate one leaderboard split. Two protocols are used for the selected branch container:
 
 1. **Development cross-fit (`run.py score`):** shared seed-42 5-fold `StratifiedKFold` folds; each
-   fold's cutoff is tuned on the other folds' out-of-fold predictions (200 subsets); weights and
-   selection fraction were fitted using all development folds. Result: **0.66062** (`Q = 0.55125`,
+   fold's cutoff is tuned on the other folds' out-of-fold predictions (200 subsets), while the
+   frozen weights were fitted and the fixed 64% fraction was chosen using all development folds.
+   Result: **0.66062** (`Q = 0.55125`,
    `R = 0.82496`; folds `0.65407, 0.66200, 0.66592, 0.65987, 0.66123`). With the actual fixed 64%
    selection fraction, the development full-fold score is **0.65696** (`Q = 0.55018`, `R = 0.81521`,
    mean selected `319.0` per fold).
@@ -213,7 +218,7 @@ Expected verification results with the committed files:
 ```bash
 uv run --frozen python -m unittest discover -s _submited_container/khoalemodel_pair_l2/tests -v
 # Ran 10 tests ... OK (includes submission schema, 381 positives, md5, label-isolation,
-# matched-fold venues/groups, gradients, projection, cache input dependencies, regularization)
+# matched-fold venues/groups, gradients, projection, cache/receipt keys, regularization)
 md5sum _submited_container/khoalemodel_pair_l2/khoalemodel_pair_l2.csv
 # 1b7de10144cda20a5b29cb5faf8a8253
 ```
@@ -266,8 +271,8 @@ the 6th decimal (max abs diff ≤ 4e-6), so `expected_md5` is tied to the record
   venue-matched score (~0.622) is materially lower than random/grouped-title estimates (~0.658–0.660);
   hidden public/private splits are small; the current branch container has no explicit `is_paper`
   feature/post-processing rule (earlier v1–v3c pushed non-papers down by 10); and report title-page
-  metadata still awaits the instructor name plus the names/IDs of two additional team members (the
-  two supplied implementers are listed, but the implementer list is not yet complete).
+  metadata still awaits the instructor name (the title page lists three implementers: Đặng Thành Phú
+  (2452967), Dương Công Chí Dũng (2352204), and Phan Phước Thiện Quang (2412843)).
 - **Append-only policy:** `_submited_container/` is append-only per `policy.md`. Do not modify
   existing container folders or any committed `_submited_container/*/*.csv`; add new methods in new
   folders and keep the exact submitted CSV unchanged.
@@ -289,9 +294,9 @@ typst compile report/main.typ report/main.pdf --font-path report/fonts --root re
 
 The report includes the repository URL, submission source commit `0472800`, submission container and CSV
 hashes, the Kaggle team name (`RTX5090`), the three selected submission identifiers, metric and
-validation analysis, error analysis, and reproduction limitations. The title page currently lists
-Đặng Thành Phú (2452967) and Dương Công Chí Dũng (2352204); the instructor name and names/IDs for
-two additional team members remain pending, so the implementer list is not yet complete.
+validation analysis, error analysis, and reproduction limitations. The title page lists Đặng Thành
+Phú (2452967), Dương Công Chí Dũng (2352204), and Phan Phước Thiện Quang (2412843); the instructor
+name remains an `[TO FILL: Instructor name]` placeholder.
 
 ## Repository Layout
 
