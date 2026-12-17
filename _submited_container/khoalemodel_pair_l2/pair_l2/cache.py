@@ -7,5 +7,5 @@ def path_for(root,frame,y,a,b,name):
     for idx in (a,b,y[a]):
         h.update(np.asarray(idx,dtype="<i8").tobytes())
     cols = ["id","title","venue"] if mini else ["id","title"]
-    h.update(frame.iloc[np.r_[a,b]][cols].to_csv(index=False).encode())
+    h.update(frame.iloc[np.r_[a,b]][cols].to_csv(index=False,lineterminator="\n").encode())
     return root/("khoale_pair" if mini else "khoale_dual")/f"{name}_{h.hexdigest()[:24]}.npy"

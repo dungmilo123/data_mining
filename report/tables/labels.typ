@@ -10,5 +10,5 @@
     [5], [272], [10.9%], [yes],
     [*Total*], [*2494*], [*100.0%*], [*63.8%*],
   ),
-  caption: [Distribution of the 2,494 training labels. Rating 1 means ``do not read''; ratings 2--5 are worthwhile papers counted in coverage.],
+  caption: [Distribution of the 2,494 training labels. Rating 1 means "do not read"; ratings 2--5 are worthwhile papers counted in coverage.],
 ) <tab:labels>

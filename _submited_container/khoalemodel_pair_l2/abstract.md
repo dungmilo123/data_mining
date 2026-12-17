@@ -30,7 +30,7 @@ For each held-out partition the ensemble weights and fraction are learned from t
 
 ## Replay
 
-Use the shared Python 3.12 project. Skip encoding when the shared caches already exist. Saved rank_outputs.json and mini_outputs.json permit replay without neural retraining. Use --out PATH to save separate results.
+Use the shared Python 3.12 project. Skip encoding when the shared caches already exist. Saved rank_outputs.json and mini_outputs.json use operating-system-independent keys and permit replay without neural retraining. Use --out PATH to save separate results.
 
 ```powershell
 $d = "_submited_container/khoalemodel_pair_l2"

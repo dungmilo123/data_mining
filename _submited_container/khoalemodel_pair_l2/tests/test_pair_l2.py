@@ -7,9 +7,10 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HERE),str(HERE.parents[1]/"src")]
+from pair_l2.cache import path_for
 from pair_l2.model import components
-from pair_l2.validation import matched
-from reading_priority import data
+from pair_l2.validation import confirmation, inner_splits, matched
+from reading_priority import crossfit, data
 
 
 class TestPairL2(unittest.TestCase):
@@ -84,10 +85,25 @@ class TestPairL2(unittest.TestCase):
         self.assertEqual(len(arrays),46)
         self.assertTrue(all(np.isfinite(scores).all() for scores in arrays.values()))
 
-
         mini = json.loads((HERE/"mini_outputs.json").read_text())
         self.assertEqual(len(mini),46)
         self.assertTrue(all(np.isfinite(scores).all() for scores in mini.values()))
+
+        tr,te = data.load_frames()
+        frame = pd.concat([tr,te],ignore_index=True)
+        y = tr.Label.to_numpy(dtype=int)
+        splits = list(crossfit.make_folds(tr,y))
+        for folds in (list(matched(tr,te)),confirmation(tr)):
+            for k,(a,b) in enumerate(folds):
+                splits.append((a,b))
+                splits.extend(inner_splits(tr,a,k))
+        splits.append((np.arange(len(y)),te.row.to_numpy()))
+        self.assertEqual(len(splits),46)
+        for name,recorded in (("mini_venue",mini),("bge_title",arrays)):
+            keys = {path_for(HERE,frame,y,a,b,name).stem: len(b) for a,b in splits}
+            self.assertEqual(len(keys),46)
+            self.assertEqual(set(recorded),set(keys))
+            self.assertTrue(all(len(recorded[key]) == size for key,size in keys.items()))
 
     def test_cache_input_dependencies(self):
         from pair_l2.cache import path_for

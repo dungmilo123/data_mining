@@ -14,5 +14,5 @@
       [Venue-matched nested], [L2 0.04 baseline], [0.62238], [0.4944], [0.8406], [393.0],
     )
   ],
-  caption: [Evaluation results for ``khoalemodel_pair_l2'' from its committed JSON files. The development cross-fit uses fold predictions from models trained without the scored fold, but the ensemble weights and selection rule were fitted on all development folds; the grouped-title and venue-matched protocols refit weights and selection inside each outer split and are the fairer comparisons. Mean selected is the mean number of positive priorities per held-out fold (about 499 rows for grouped-title folds, 596 rows for venue-matched draws).],
+  caption: [Evaluation results for "khoalemodel_pair_l2" from its committed JSON files. The development cross-fit uses fold predictions from models trained without the scored fold, while the frozen ensemble weights were fitted on all development folds; the grouped-title and venue-matched protocols refit weights and selection inside each outer split and are the fairer comparisons. Mean selected is the mean number of positive priorities per held-out fold (about 499 rows for grouped-title folds, 596 rows for venue-matched draws).],
 ) <tab:brancheval>

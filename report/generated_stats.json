@@ -33,47 +33,47 @@
     },
     "years": {
       "2016": {
-        "train": 0,
-        "test": 0
+        "train": 223,
+        "test": 56
       },
       "2017": {
-        "train": 0,
-        "test": 0
+        "train": 191,
+        "test": 51
       },
       "2018": {
-        "train": 0,
-        "test": 0
+        "train": 237,
+        "test": 93
       },
       "2019": {
-        "train": 0,
-        "test": 0
+        "train": 230,
+        "test": 58
       },
       "2020": {
-        "train": 0,
-        "test": 0
+        "train": 254,
+        "test": 75
       },
       "2021": {
-        "train": 0,
-        "test": 0
+        "train": 264,
+        "test": 73
       },
       "2022": {
-        "train": 0,
-        "test": 0
+        "train": 224,
+        "test": 61
       },
       "2023": {
-        "train": 0,
-        "test": 0
+        "train": 263,
+        "test": 47
       },
       "2024": {
-        "train": 0,
-        "test": 0
+        "train": 313,
+        "test": 45
       },
       "2025": {
-        "train": 0,
-        "test": 0
+        "train": 294,
+        "test": 37
       },
       "2026": {
-        "train": 0,
+        "train": 1,
         "test": 0
       }
     },
@@ -740,7 +740,7 @@
       ],
       [
         "v3c",
-        "v3a with three ranking fine-tunes (documented main)",
+        "v3a with three ranking fine-tunes (historical main; stale docs)",
         "0.6604",
         "0.5571 / 0.8118",
         "355 (59.6%)",
@@ -810,7 +810,7 @@
         "0.6604",
         "+0.0007",
         "0.67141",
-        "best (main submission)"
+        "best (historical main; stale log)"
       ],
       [
         "2026-11-11",

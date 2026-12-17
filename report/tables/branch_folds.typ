@@ -16,5 +16,5 @@
       [Venue-matched], [5], [18.5, 18.5, 12.0, 20.4, 30.7], [0.67], [459506],
     )
   ],
-  caption: [Outer-fold refits recorded in ``confirm.json'' and ``matched.json''. Weight column order is TF-IDF Ridge, MiniLM ranker, MPNet SVR, SPECTER2 SVR, BGE-small ranker.],
+  caption: [Outer-fold refits recorded in "confirm.json" and "matched.json". Weight column order is TF-IDF Ridge, MiniLM ranker, MPNet SVR, SPECTER2 SVR, BGE-small ranker.],
 ) <tab:branchfolds>
