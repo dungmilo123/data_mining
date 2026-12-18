@@ -10,9 +10,9 @@ read sooner.
 ## Team and Selected Submissions
 
 - **Kaggle team name:** RTX5090
-- **Instructor:** Vu Ngoc Tu
-- **Implementers:** Đặng Thành Phú (2452967), Dương Công Chí Dũng (2352204),
-  Phan Phước Thiện Quang (2412843), Lê Đức Nguyên Khoa (2411603)
+- **Instructor:** Vũ Ngọc Tú
+- **Implementers:** Dang Thanh Phu (2452967), Duong Cong Chi Dung (2352204),
+  Phan Phuoc Thien Quang (2412843), Le Duc Nguyen Khoa (2411603)
 - **Repository:** https://github.com/dungmilo123/data_mining (branch `main`)
 
 The three final selected Kaggle submissions, one container each in `_submited_container/`. Each
