@@ -1,0 +1,54 @@
+{
+  "method": "rank-ft-3avg-bgel_ensemble",
+  "version": "v3d",
+  "status": "candidate / second pick (v3c rank-ft-3avg_ensemble stays the main submission unless the user decides otherwise); cross-fit score and CSV re-run from the artifacts cache on 2026-11-25 under the uv env; robustness, bootstrap and paired-subset evidence copied from the project notes (CLAUDE.md), not re-run; not part of the 2026-11-12 from-scratch reproduction (expected md5 tied to the recorded artifacts/ cache); container created after the candidate's public score was known, but the candidate itself was fixed on cross-fit evidence before upload, not tuned on public feedback",
+  "crossfit": {
+    "protocol": "cross-fit (seed-0 folds, crossfit.crossfit_score): 5-fold CV, each fold's cutoff tuned on the other 4 (2,494 train rows)",
+    "details": "StratifiedKFold(5, shuffle=True, random_state=42); each fold scored as the mean over 200 random 298-row subsets",
+    "command": "uv run --frozen python _submited_container/rank-ft-3avg-bgel_ensemble/run.py score",
+    "score": 0.662,
+    "Q": 0.554,
+    "R": 0.8237,
+    "per_fold": [0.6564, 0.6653, 0.6658, 0.6616, 0.6611],
+    "fold_std": 0.0034,
+    "v3c_same_protocol": 0.6604
+  },
+  "fold_seed_robustness_vs_v3c": {
+    "status": "copied from the project notes (CLAUDE.md), not re-run",
+    "protocol": "cross-fit on three StratifiedKFold splits (random_state 42 / 1 / 2; experiments/multiseed_folds.py, baseline + ranking fine-tunes retrained per split)",
+    "score": [0.662, 0.66, 0.6577],
+    "v3c": [0.6604, 0.6576, 0.6568],
+    "mean_delta": 0.0017,
+    "corrected_t": 1.08,
+    "note": "candidate >= v3c on all three splits; consistent sign, still noise"
+  },
+  "bootstrap_vs_v3c": {
+    "status": "copied from the project notes (CLAUDE.md), not re-run",
+    "protocol": "paired bootstrap, 100 resamples within folds, cutoff re-tuned",
+    "delta": 0.0004,
+    "sd": 0.0023,
+    "win_share": 0.61
+  },
+  "paired_298_row_subsets_vs_v3c": {
+    "status": "copied from the project notes (CLAUDE.md), not re-run",
+    "protocol": "experiments/eval_paired_subsets.py: same random 298-row subsets for both blends",
+    "sd_of_difference": 0.0041,
+    "candidate_ahead_share": 0.63
+  },
+  "verdict": "within noise and below the project's +0.005 switching bar; not a measured gain over v3c",
+  "test_selection": {
+    "n_test": 596,
+    "n_positive": 350,
+    "percent_selected": 58.7,
+    "cutoff": 2.044,
+    "oof_share_selected": 63.0,
+    "vs_v3c": "Spearman 0.9877; 342 shared selections, 8 only here, 13 only in v3c (scripts/compare_submissions.py)"
+  },
+  "public_lb": 0.67252,
+  "private_lb": 0.63440,
+  "public_leaderboard": {
+    "score": 0.67252,
+    "note": "Kaggle submission reported by Khoa L? ??c Nguy?n (v3c_bgelf12.csv); private=0.63440, public=0.67252."
+  },
+  "submission_md5": "1afc9b00adc0ca4da500a7a9551d64b4"
+}

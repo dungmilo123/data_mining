@@ -1,0 +1,73 @@
+{
+  "method": "rank-ft-3avg-bgel-spec2ad-order_ensemble",
+  "version": "v3h",
+  "description": "Select with v3d (same cutoff rule, so the same selected set as rank-ft-3avg-bgel_ensemble), order the selected papers by the v3f blend (v3d plus a calibrated SVR on the mean RBF kernel of the SPECTER2 proximity + regression adapter title embeddings at weight 2)",
+  "weights": {
+    "ridge": 1.0,
+    "svr": 0.5,
+    "knn": 0.5,
+    "logit": 0.5,
+    "ft_rank": 0.8333333333333334,
+    "ft_rank_s100": 0.8333333333333334,
+    "ft_rank_bges": 0.8333333333333334,
+    "ft_rank_bgel_f12": 1.0
+  },
+  "order_weights": {
+    "ridge": 1.0,
+    "svr": 0.5,
+    "knn": 0.5,
+    "logit": 0.5,
+    "ft_rank": 0.8333333333333334,
+    "ft_rank_s100": 0.8333333333333334,
+    "ft_rank_bges": 0.8333333333333334,
+    "ft_rank_bgel_f12": 1.0,
+    "spec2ad_mean_b0": 2.0
+  },
+  "rank_components": {
+    "ft_rank": {
+      "model": "sentence-transformers/all-MiniLM-L6-v2",
+      "seed_offset": 0,
+      "boundary": 0.0,
+      "text": "venue"
+    },
+    "ft_rank_s100": {
+      "model": "sentence-transformers/all-MiniLM-L6-v2",
+      "seed_offset": 100,
+      "boundary": 0.0,
+      "text": "venue"
+    },
+    "ft_rank_bges": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "seed_offset": 0,
+      "boundary": 0.0,
+      "text": "venue"
+    },
+    "ft_rank_bgel_f12": {
+      "model": "BAAI/bge-large-en-v1.5",
+      "seed_offset": 0,
+      "boundary": 0.0,
+      "text": "venue",
+      "freeze": 12
+    }
+  },
+  "kernel_components": {
+    "spec2ad_mean_b0": {
+      "adapters": [
+        "proximity",
+        "regression"
+      ],
+      "bonus": 0.0,
+      "C": 3.0,
+      "epsilon": 0.01,
+      "embeddings": "artifacts/emb_specter2-<adapter>_title.npy from scripts/embed_specter2_adapters.py (allenai/specter2_base 3447645e + adapters allenai/specter2 20815596, allenai/specter2_regression a9d105de; [CLS] of the HTML-decoded title)"
+    }
+  },
+  "calibration": "crossfit.calibrate_oof (OOF) / crossfit.calibrate_test (test), one map per ranking and kernel component",
+  "cutoff": "baseline.best_cutoff on the full 5-fold OOF blend of the selection weights (seed 42); non-papers pushed down by baseline.combine",
+  "order": "selected rows ranked by the order_weights blend, mapped to (0, 10] (rank_ft3ko.blend.select_order_priority)",
+  "seed": 42,
+  "n_folds": 5,
+  "output": "rank-ft-3avg-bgel-spec2ad-order_ensemble.csv",
+  "legacy_name": "-",
+  "expected_md5": "c7ef78ca33a7401de3d7d56d937c40f1"
+}

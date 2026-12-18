@@ -12,12 +12,9 @@ Pipeline
   4. Papers with ensemble score <= cutoff get priority 0; the cutoff maximises the competition
      metric on out-of-fold predictions (nested inside each outer fold during validation).
 
-Library module. The v1 submission is built by _submited_container/title-emb_ensemble/run.py
-(prefix every command with `uv run --frozen`):
-    python scripts/embed.py                                        # once: title embeddings (needs internet)
-    python _submited_container/title-emb_ensemble/run.py           # submission from the artifacts/oof cache
-    python _submited_container/title-emb_ensemble/run.py fit       # fit on full train (no cache), ~10 min
-    python _submited_container/title-emb_ensemble/run.py nested-cv # nested CV report (cross_validate), ~100 min
+Library module: the v1 part (ridge, svr, knn, logit) of the rank-ft-3avg-bgel_ensemble and
+rank-ft-3avg-bgel-spec2ad-order_ensemble submissions, read from the artifacts/oof/ cache
+(scripts/embed.py, then scripts/oof_cache.py). cross_validate is the nested 5x3 CV report of the v1 ensemble.
 """
 import numpy as np
 import pandas as pd

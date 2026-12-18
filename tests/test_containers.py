@@ -2,8 +2,8 @@
 
 The container folders are not Python packages (their names contain '-'), so each tests/ folder is
 discovered as its own top-level directory; the test modules and model packages have unique names
-(test_title_emb / title_emb, test_mse_ft / mse_ft, test_rank_ft / rank_ft, test_rank_ft3 / rank_ft3),
-so they can share one process.
+(test_pair_l2 / pair_l2, test_rank_ft3l / rank_ft3l, test_rank_ft3ko / rank_ft3ko), so they can share
+one process.
 """
 import unittest
 from pathlib import Path
