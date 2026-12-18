@@ -10,7 +10,7 @@ read sooner.
 ## Team and Selected Submissions
 
 - **Kaggle team name:** RTX5090
-- **Instructor:** Vũ Ngọc Tú
+- **Instructor:** Vu Ngoc Tu
 - **Implementers:** Dang Thanh Phu (2452967), Duong Cong Chi Dung (2352204),
   Phan Phuoc Thien Quang (2412843), Le Duc Nguyen Khoa (2411603)
 - **Repository:** https://github.com/dungmilo123/data_mining (branch `main`)
