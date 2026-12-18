@@ -6,6 +6,7 @@ import torch
 from transformers import AutoModel, AutoTokenizer
 
 from .device import get_device
+from .hub import REVISIONS
 
 FT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 EPOCHS, LR, BS, MAX_LEN = 4, 3e-5, 16, 64
@@ -18,7 +19,7 @@ def _texts(df):
 class _Reg(torch.nn.Module):
     def __init__(self, name):
         super().__init__()
-        self.enc = AutoModel.from_pretrained(name)
+        self.enc = AutoModel.from_pretrained(name, revision=REVISIONS.get(name))
         self.head = torch.nn.Linear(self.enc.config.hidden_size, 1)
 
     def forward(self, batch):
@@ -39,7 +40,7 @@ class FineTuned:
     def fit(self, df, y):
         torch.manual_seed(self.seed)
         rng = np.random.default_rng(self.seed)
-        self.tok = AutoTokenizer.from_pretrained(self.name)
+        self.tok = AutoTokenizer.from_pretrained(self.name, revision=REVISIONS.get(self.name))
         self.model = _Reg(self.name).to(self.device)
         texts, y = _texts(df), np.asarray(y, dtype=np.float32)
         with torch.no_grad():
