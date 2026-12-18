@@ -2,7 +2,7 @@
 
 Usage: uv run --frozen python scripts/embed.py [model_name ...]   # default: EMB_MODELS used by baseline.py
 Writes artifacts/emb_<short>_<field>.npy with rows in train order followed by test order.
-Models are downloaded from the Hugging Face Hub on first use (~4 GB total).
+Models are downloaded from the Hugging Face Hub on first use (~4 GB total), at the revisions pinned in hub.py.
 """
 import argparse
 import sys
@@ -13,6 +13,7 @@ from sentence_transformers import SentenceTransformer
 
 from .data import ARTIFACTS, TEST_ENRICHED, TRAIN_ENRICHED
 from .device import get_device
+from .hub import REVISIONS
 
 CACHE = ARTIFACTS
 FIELDS = ["title"]  # "tabs" (title+abstract) was tested and did not help
@@ -46,7 +47,7 @@ def embed(model, field="title"):
     if p.exists():
         return np.load(p)
     CACHE.mkdir(parents=True, exist_ok=True)
-    m = SentenceTransformer(model, device=get_device())
+    m = SentenceTransformer(model, device=get_device(), revision=REVISIONS.get(model))
     e = m.encode(texts(field), batch_size=32, show_progress_bar=False, normalize_embeddings=True)
     np.save(p, e.astype(np.float32))
     return e

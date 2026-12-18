@@ -1,7 +1,7 @@
 """Cache per-model out-of-fold (OOF) and test predictions of the v1/v2 components in artifacts/oof/.
 
-Same folds, seeds, features and model settings as the cross-fit validation of the v2 container
-(_submited_container/mse-ft-minilm_ensemble/mse_ft/train_v2.py): crossfit.make_folds(); fold k is
+Same folds, seeds, features and model settings as the cross-fit validation of the v2 ensemble
+(v1 + MiniLM MSE fine-tune): crossfit.make_folds(); fold k is
 fitted with seed SEED + k and the full-train fit (test predictions) with seed SEED. Components: the
 four baseline models (ridge, svr, knn, logit; baseline.py) and the fine-tuned MiniLM regressor
 (ft; finetune.py).

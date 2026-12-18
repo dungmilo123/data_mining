@@ -64,8 +64,10 @@ artifacts_*/
 # Earlier Kaggle uploads named by public score (unrecorded runs, not reproducible)
 submissions/
 
-# Keep only the selected submission model visible to Git.
+# Keep only the three selected submission models visible to Git.
 /_submited_container/*/
 !/_submited_container/khoalemodel_pair_l2/
+!/_submited_container/rank-ft-3avg-bgel-spec2ad-order_ensemble/
+!/_submited_container/rank-ft-3avg-bgel_ensemble/
 /_khoale_archive/
 /the  one  that you should  distill/
